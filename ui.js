@@ -209,9 +209,12 @@ function pool() {
   if (!S.pool) { e?.remove(); return; }
   if (!e) { layer.insertAdjacentHTML('beforeend', '<div class="mid" id="pool"></div>'); e = $('#pool'); }
   const q = G.q?.t === 'exp' ? G.q : null, p = S.ex.pick;
-  put(e, `<h2>${S.ex.no === 2 ? '第二次換牌：' : ''}${q ? `輪到你揀 ${S.ex.n} 張` : `等${sayer(p)}揀牌`}</h2><div class="pool" style="--n:${Math.min(S.pool.length, 12)}">${S.pool.map((o, i) => {
+  // 分四家擺，等大家知道每隻暗牌係邊個棄；同一家入面嘅次序係洗過嘅
+  const back = (o, i) => {
     const own = o.from === 0, by = o.by != null, f = q && q.forced.includes(o), sel = q && G.sel.includes(i);
-    return `<span class="t bk ${by ? 'gone' : own ? 'own' : ''} ${sel ? 'sel' : ''}" data-i="${i}"><s>${by ? nm(o.by).slice(0, 3) + (o.sys ? '<br>系統<br>代選' : '<br>攞咗') : own ? '你棄<br>嘅牌' : f || o.sys ? '系統<br>代選' : ''}</s></span>`; }).join('')}</div><div>灰色「你棄嘅牌」唔可以揀返${q ? q.forced.length ? `；有 ${q.forced.length} 張由系統代選，唔可以改，因為尾家唔可以攞返自己棄嘅牌${q.forced.length < S.ex.n ? `。你自己揀其餘 ${S.ex.n - q.forced.length} 張` : '，請直接撳「確認換牌」'}` : '' : S.pool.some(o => o.sys) ? '；「系統代選」即係按規則或者時間到，由系統揀' : ''}</div>`);
+    return `<span class="t bk ${by ? 'gone' : own ? 'own' : ''} ${sel ? 'sel' : ''}" data-i="${i}"><s>${by ? nm(o.by).slice(0, 3) + (o.sys ? '<br>系統<br>代選' : '<br>攞咗') : own ? '你棄<br>嘅牌' : f || o.sys ? '系統<br>代選' : ''}</s></span>`;
+  };
+  put(e, `<h2>${S.ex.no === 2 ? '第二次換牌：' : ''}${q ? `輪到你揀 ${S.ex.n} 張` : `等${sayer(p)}揀牌`}</h2><div class="pool">${[0, 1, 2, 3].map(i => (G.m.M.dealer + i) % 4).map(f => `<section class="${f === p ? 'now' : ''}"><h3><span class="bd">${WIND[G.m.seat(f)]}</span><b>${nm(f)}</b>${f ? '棄嘅' : '棄嘅，唔可以揀返'}</h3><div>${S.pool.map((o, i) => o.from === f ? back(o, i) : '').join('')}</div></section>`).join('')}</div><div>灰色「你棄嘅牌」唔可以揀返${q ? q.forced.length ? `；有 ${q.forced.length} 張由系統代選，唔可以改，因為尾家唔可以攞返自己棄嘅牌${q.forced.length < S.ex.n ? `。你自己揀其餘 ${S.ex.n - q.forced.length} 張` : '，請直接撳「確認換牌」'}` : '' : S.pool.some(o => o.sys) ? '；「系統代選」即係按規則或者時間到，由系統揀' : ''}</div>`);
 }
 function bubble(p, s) { layer.insertAdjacentHTML('beforeend', `<div class="bub b${p}">${s}</div>`); const e = layer.lastChild; setTimeout(() => e.remove(), 1000); }
 async function toast(h, ms) { layer.insertAdjacentHTML('beforeend', `<div class="toast">${h}</div>`); const e = layer.lastChild; await sleep(ms); e.remove(); }
