@@ -55,7 +55,7 @@ function lobby() {
   $('#name').value = cfg.name; $('#x').value = cfg.x; $('#y').value = cfg.y; eg();
   document.querySelectorAll('.seg').forEach(s => s.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === JSON.stringify(cfg[s.dataset.k]))));
   $('#preset').innerHTML = `<option value="">原廠預設</option>` + Object.keys(presets).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join(''); $('#preset').value = cfg.preset;
-  { const n = Object.keys(VOICE.clips.me).length; $('#vst').textContent = n ? `已錄 ${n}／${VOICE.WORDS.length} 個字，打牌用你把聲` : '未錄，會用預設男聲或女聲'; $('#vopen').textContent = n ? '試聽／重錄' : '錄自己把聲'; }
+  { const n = Object.keys(VOICE.clips.me).length; $('#vst').textContent = n ? `已錄 ${n}／${VOICE.WORDS.length} 個字，打牌用你把聲` : '未錄，會用遊戲預設錄音'; $('#vopen').textContent = n ? '試聽／重錄' : '錄自己把聲'; }
   $('#exs').textContent = { off: '擲骰只係開牌，補完花直接開打', dice: '擲中 14 種彩骰組合先換，每鋪約 25% 機會', all: '每鋪都換，紅骰決定張數' }[cfg.ex]; $('#dbg').hidden = cfg.ex !== 'dice';
   $('#resume').hidden = !store.get('match');
 }
@@ -281,7 +281,7 @@ stage.addEventListener('click', e => {
 /* 選單同紀錄 */
 const ov = (body, foot, id = '') => { layer.insertAdjacentHTML('beforeend', `<div class="ov" ${id && `id="${id}"`}><div>${body}</div><footer>${foot}</footer></div>`); };
 const close = '<button data-a="close">返回牌局</button>';
-function menu() { const c = G.cfg; ov(`<h2>選單</h2><p>$${c.x} 一底，$${c.y} 一番；打 ${G.m.total} 圈；${{ off: '唔換牌', all: '鋪鋪換牌' }[c.ex] || '彩骰換牌'}；流局${c.flowPass ? '過莊' : '唔過莊'}；${c.multi ? '容許' : '不容許'}一炮多響；番數表：${esc(c.preset || '原廠預設')}${c.debug && (c.ex || 'dice') === 'dice' ? '；Debug 彩骰已開' : ''}</p><p>設定已鎖定，打完先可以改。${!G.net ? '睇選單時會暫停倒數。離開後可以由呢鋪開頭繼續。' : net.H ? '倒數唔會停。你部手機負責派牌，離開咗全枱會停住等你返嚟。' : '倒數唔會停。離開咗會由電腦代打，用返同一條連結就可以返嚟。'}</p>`, `<button data-a="log">每鋪計錢紀錄</button><button data-a="fans">番數表</button><button data-a="mute">${cfg.mute ? '開聲' : '靜音'}</button><button class="q" data-a="quit">離開牌局</button>${net?.H ? '<button class="q" data-a="kill">結束全枱</button>' : ''}${close}`); }
+function menu() { const c = G.cfg; ov(`<h2>選單</h2><p>$${c.x} 一底，$${c.y} 一番；打 ${G.m.total} 圈；${{ off: '唔換牌', all: '鋪鋪換牌' }[c.ex] || '彩骰換牌'}；流局${c.flowPass ? '過莊' : '唔過莊'}；${c.multi ? '容許' : '不容許'}一炮多響；番數表：${esc(c.preset || '原廠預設')}${c.debug && (c.ex || 'dice') === 'dice' ? '；Debug 彩骰已開' : ''}</p><p>設定已鎖定，打完先可以改。${!G.net ? '睇選單時會暫停倒數。離開後可以由呢鋪開頭繼續。' : net.H ? '倒數唔會停。你部手機負責派牌，離開咗全枱會停住等你返嚟。撳「結束比賽」就即刻完場：未打完嗰鋪唔計，拉莊數全部找清。' : '倒數唔會停。離開咗會由電腦代打，用返同一條連結就可以返嚟。'}</p>`, `<button data-a="log">每鋪計錢紀錄</button><button data-a="fans">番數表</button><button data-a="mute">${cfg.mute ? '開聲' : '靜音'}</button><button class="q" data-a="quit">離開牌局</button>${net?.H ? '<button class="q" data-a="kill">結束比賽，計數</button>' : ''}${close}`); }
 function fanView() { ov(`<h2>今場番數表</h2><div class="cols">${[0, 1].map(s => `<table>${FANS.filter((_, i) => i % 2 === s).map(([n, d, , t]) => `<tr><td>${n}　<span style="color:var(--dim)">${t}</span></td><td>${G.cfg.fan[n]}${G.cfg.fan[n] !== d ? `（原 ${d}）` : ''}</td></tr>`).join('')}</table>`).join('')}</div>`, close); }
 function logView() { const L = G.m.M.log; ov(`<h2>每鋪計錢紀錄</h2>${L.length ? L.slice().reverse().map(o => `<div class="card"><h3>第 ${o.no} 鋪：${title(o)}</h3>${calc(o)}</div>`).join('') : '<p>未打完第一鋪，暫時冇紀錄。</p>'}`, close); }
 function quit() { clearInterval(G.iv); G.alive = false; G.m.dead = true; G = null; layer.innerHTML = ''; stage.hidden = true; $('#lobby').hidden = false; lobby(); }

@@ -25,7 +25,7 @@ const VOICE = (() => {
     const u = new SpeechSynthesisUtterance(w); u.voice = v; u.lang = v.lang; u.rate = 1.15; u.pitch = sex === 'f' ? 1.1 : v === male ? 1 : .5; stopAll(); speechSynthesis.speak(u); return true;
   }
   /* who = {me, sex}：自己把聲 → 預設錄音 → 電腦聲 */
-  const say = (who, w) => { const s = who.sex === 'f' ? 'f' : 'm'; return (who.me && clip('me', w)) || (who.slot && clip(who.slot, w)) || clip(s, w) || robot(s, w); };
+  const say = (who, w) => { const s = who.sex === 'f' ? 'f' : 'm'; return (who.me && clip('me', w)) || (who.slot && clip(who.slot, w)) || clip(s, w) || clip('d', w) || robot(s, w); };
 
   /* 雲端：自己把聲淨係自己見到；預設男女聲只有遊戲主人改到，人人聽到 */
   const PER = 7;
