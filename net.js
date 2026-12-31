@@ -153,11 +153,11 @@ const NET = U => {
   /* ---------- 房主端 ---------- */
   async function resume() { if (R.busy) return; R.busy = true; const s = (await room('h').get().catch(() => null))?.val(); if (R && !H) { R.busy = false; host(s ? JSON.parse(s) : null); } }
   const encQ = (q, S) => { const x = { ...q }; if (q.t === 'exp') { x.free = q.free.map(o => S.pool.indexOf(o)); x.forced = q.forced.map(o => S.pool.indexOf(o)); } return x; };
-  const encA = (q, a, S) => a.os ? { oi: a.os.map(o => S.pool.indexOf(o)) } : a;
-  function dflt(m, p, q) { const S = m.S, h = S.hand[p]; return q.t === 'turn' ? { a: 'discard', u: S.drawn[p] ?? h[h.length - 1] } : q.t === 'exd' ? { us: AI.loose(h, q.n) } : q.t === 'exp' ? { os: [...q.forced, ...q.free.filter(o => !q.forced.includes(o))].slice(0, q.n) } : { a: q.t === 'ex2' ? 'no' : 'pass' }; }
+  const encA = (q, a, S) => a.os ? { oi: a.os.map(o => S.pool.indexOf(o)), ...(a.sys && { sys: a.sys }) } : a;
+  function dflt(m, p, q) { const S = m.S, h = S.hand[p]; return q.t === 'turn' ? { a: 'discard', u: S.drawn[p] ?? h[h.length - 1] } : q.t === 'exd' ? { us: AI.loose(h, q.n), sys: q.n } : q.t === 'exp' ? { sys: q.n - q.forced.length, os: [...q.forced, ...q.free.filter(o => !q.forced.includes(o))].slice(0, q.n) } : { a: q.t === 'ex2' ? 'no' : 'pass' }; }
   const uniq = (a, n) => Array.isArray(a) && a.length === n && new Set(a).size === n;
   function valid(m, p, q, a) { // 唔信對面部機：唔合規矩嘅答案一律當冇
-    if (!a || typeof a !== 'object') return false; const S = m.S;
+    if (!a || typeof a !== 'object') return false; const S = m.S; if (a.sys != null && !(Number.isInteger(a.sys) && a.sys >= 0 && a.sys <= q.n)) return false;
     if (q.t === 'exd') return uniq(a.us, q.n) && a.us.every(u => S.hand[p].includes(u));
     if (q.t === 'exp') { if (!uniq(a.oi, q.n)) return false; const o = a.oi.map(i => S.pool[i]); return o.every(x => x && q.free.includes(x)) && q.forced.every(x => o.includes(x)); }
     if (q.t === 'turn') return a.a === 'win' ? !!q.win : a.a === 'kong' ? q.kongs.some(g => g.k === a.k) : a.a === 'discard' && S.hand[p].includes(a.u);
@@ -169,7 +169,7 @@ const NET = U => {
     const rand = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
     const isAI = p => !!R.p[seats[p]]?.ai, gone4 = p => p > 0 && (isAI(p) || (!!R.away[seats[p]] && Date.now() - R.away[seats[p]] > 2500));
     const persist = () => room('h').set(J({ M: M0, rec })).catch(() => {});
-    const view = r => { const S = m.S; if (!S) return null; const op = !!h.E; return { wall: S.wall.length, hand: S.hand.map((x, p) => op || p === r ? x : x.length), melds: S.melds, fl: S.fl, disc: S.disc, drawn: S.drawn.map((u, p) => p === r ? u : null), ting: S.ting, turn: S.turn, last: S.last, fresh: S.fresh.filter(u => S.hand[r].includes(u)), phase: S.phase, flew: S.flew, ex: S.ex, pool: S.pool && S.pool.map(o => ({ from: o.from, by: o.by })) }; };
+    const view = r => { const S = m.S; if (!S) return null; const op = !!h.E; return { wall: S.wall.length, hand: S.hand.map((x, p) => op || p === r ? x : x.length), melds: S.melds, fl: S.fl, disc: S.disc, drawn: S.drawn.map((u, p) => p === r ? u : null), ting: S.ting, turn: S.turn, last: S.last, fresh: S.fresh.filter(u => S.hand[r].includes(u)), phase: S.phase, flew: S.flew, ex: S.ex, pool: S.pool && S.pool.map(o => ({ from: o.from, by: o.by, ...(o.sys && { sys: true }) })) }; };
     const push = () => { if (h.dead || !live) return; const { log, ...M } = m.M, u = {}; if (h.E) h.E.ab = on4.map(gone4); for (const p of [1, 2, 3]) { if (isAI(p)) continue; const q = Q[p]; u['m/' + seats[p]] = J({ fin: h.fin(), S: view(p), M, ev: evs, E: h.E && { ...h.E, give: undefined }, q: q && { ...encQ(q.q, m.S), id: q.id, dl: now() + q.left } }); } room().update(u).catch(() => {}); };
     const logUp = () => { const o = m.M.log.at(-1); if (o) room('log/' + o.no).set(J(o)).catch(() => {}); };
     const h = H = { E: null, cut: new Set(), names: null, fin: () => total(h.E ? m.M : M0), offs: [], push, m: null, dead: false };
@@ -181,10 +181,10 @@ const NET = U => {
     };
     const remote = (p, q) => new Promise(res => { let t = Date.now(); const t0 = t, x = Q[p] = { q, id: ++id, left: TM(q, g.cfg) * 1000 }; const fin = a => { clearInterval(x.iv); delete Q[p]; res(a); };
       x.got = a => { if (valid(m, p, q, a)) fin(a); };
-      x.iv = setInterval(() => { const n = Date.now(), dt = n - t; t = n; if (h.dead) return clearInterval(x.iv); if (!up || dt > 5000) return; x.left -= dt; if (gone4(p) && n - t0 > ({ claim: 200, turn: 500, exd: 400 + p * 400 }[q.t] || 600) / U.FAST) { const r = m.rnd; m.rnd = rand; const a = encA(q, m.ai(p, q), m.S); m.rnd = r; fin(a); } else if (x.left < -2500) fin(encA(q, dflt(m, p, q), m.S)); }, 100); if (!isAI(p)) push(); });
+      x.iv = setInterval(() => { const n = Date.now(), dt = n - t; t = n; if (h.dead) return clearInterval(x.iv); if (!up || dt > 5000) return; x.left -= dt; if (gone4(p) && n - t0 > ({ claim: 200, turn: 500, exd: 400 + p * 400 }[q.t] || 600) / U.FAST) { const r = m.rnd; m.rnd = rand; const a = encA(q, m.ai(p, q), m.S); m.rnd = r; if (!isAI(p) && (q.t === 'exd' || q.t === 'exp')) a.sys = q.t === 'exd' ? q.n : q.n - q.forced.length; fin(a); } else if (x.left < -2500) fin(encA(q, dflt(m, p, q), m.S)); }, 100); if (!isAI(p)) push(); });
     const io = {
       human: () => true, ev: async (n, d) => { if (h.dead) return new Promise(() => {}); const r = await ev(n, d); return h.dead ? new Promise(() => {}) : r; },
-      async ask(p, q) { const k = ai++; let a = rec.a[k]; if (!a) { wake4(); a = p ? await remote(p, q) : encA(q, await U.ask(q), m.S); if (h.dead) return new Promise(() => {}); rec.a[k] = a; persist(); } return a.oi ? { os: a.oi.map(i => m.S.pool[i]) } : a; },
+      async ask(p, q) { const k = ai++; let a = rec.a[k]; if (!a) { wake4(); a = p ? await remote(p, q) : encA(q, await U.ask(q), m.S); if (h.dead) return new Promise(() => {}); rec.a[k] = a; persist(); } return a.oi ? { os: a.oi.map(i => m.S.pool[i]), sys: a.sys } : a; },
       save(M) { if (h.dead) return; if (!M) return; if (first) { first = false; if (M.over) wake4(); return; } wake4(); M0 = JSON.parse(J(M)); rec = { r: [], a: {}, adj: [] }; ri = ai = 0; persist(); },
     };
     m = h.m = new Match({ ...R.cfg, debug: false, peek: false }, io, sv?.M && JSON.parse(J(sv.M)), n => { if (ri < rec.r.length) return rec.r[ri++]; const v = rand(n); rec.r.push(v); ri++; if (!pq) { pq = 1; queueMicrotask(() => { pq = 0; if (!h.dead && !first) persist(); }); } return v; });
@@ -226,7 +226,7 @@ const NET = U => {
   function follow() {
     const seat = JSON.parse(R.pub.seats).indexOf(R.i), r = p => p == null ? p : (p - seat + 4) % 4, ra = a => on4.map(i => a[(i + seat) % 4]), m = Object.create(Match.prototype);
     const rO = o => ({ ...o, dealer: r(o.dealer), from: r(o.from), hands: o.hands && ra(o.hands), wins: o.wins.map(w => ({ ...w, w: r(w.w), pays: w.pays.map(p => ({ ...p, l: r(p.l) })) })), pulls: o.pulls.map(p => ({ ...p, w: r(p.w), l: r(p.l) })), moves: o.moves.map(p => ({ ...p, w: r(p.w), l: r(p.l) })), canQuit: o.quits ? o.quits[seat].map(r) : [] });
-    const rS = S => S && ({ ...S, wall: Array(S.wall).fill(0), ...Object.fromEntries(['melds', 'fl', 'disc', 'drawn', 'ting'].map(k => [k, ra(S[k])])), hand: ra(S.hand).map(x => typeof x === 'number' ? Array(x).fill(null) : x), turn: r(S.turn), last: S.last && { ...S.last, p: r(S.last.p) }, ex: S.ex && { ...S.ex, done: ra(S.ex.done), pick: r(S.ex.pick) }, pool: S.pool && S.pool.map(o => ({ from: r(o.from), by: r(o.by) })) });
+    const rS = S => S && ({ ...S, wall: Array(S.wall).fill(0), ...Object.fromEntries(['melds', 'fl', 'disc', 'drawn', 'ting'].map(k => [k, ra(S[k])])), hand: ra(S.hand).map(x => typeof x === 'number' ? Array(x).fill(null) : x), turn: r(S.turn), last: S.last && { ...S.last, p: r(S.last.p) }, ex: S.ex && { ...S.ex, done: ra(S.ex.done), sys: ra(S.ex.sys || [0, 0, 0, 0]), pick: r(S.ex.pick) }, pool: S.pool && S.pool.map(o => ({ from: r(o.from), by: r(o.by), sys: o.sys })) });
     const rM = M => ({ ...M, dealer: r(M.dealer), cash: ra(M.cash), debt: ra(M.debt).map(ra), pull: ra(M.pull).map(ra) }), rE = d => ({ ...d, ...(d.p != null && { p: r(d.p) }), ...(d.open && { open: { ...d.open, seat: r(d.open.seat) } }) });
     const g = table(seat, m), que = [], logs = {}; m.cfg = g.cfg; let seen = 0, busy = false, done = 0, eid = 0, rv = -1;
     const c = C = { seat, offs: [], cur: null };

@@ -158,7 +158,7 @@ function panel(p) {
   const ml = S.melds[p].map(x => `<span><em>${name[x.t]}</em>${x.u.map((u, i) => T(x.t === 'a' && !me && !G.reveal && i < 3 ? null : kind(u), u === x.got ? 'got' : '')).join('')}</span>`).join('');
   const fl = S.fl[p].length ? `<span class="fl"><em>花</em>${S.fl[p].map(u => T(kind(u))).join('')}</span>` : '';
   const up = !me && (G.reveal || G.cfg.peek) ? `<div class="up">${S.hand[p].map(u => T(kind(u))).join('')}</div>` : '';
-  const st = ph === 'ex' && S.ex ? (S.pool ? (S.ex.pick === p ? '<span class="bd d">揀緊牌</span>' : '') : `<span class="bd${S.ex.done[p] ? '' : ' d'}">${S.ex.done[p] ? '已棄牌' : '揀緊棄牌'}</span>`) : '';
+  const st = ph === 'ex' && S.ex ? (S.pool ? (S.ex.pick === p ? '<span class="bd d">揀緊牌</span>' : '') : `<span class="bd${S.ex.done[p] ? '' : ' d'}">${S.ex.done[p] ? S.ex.sys?.[p] ? '系統代選棄牌' : '已棄牌' : '揀緊棄牌'}</span>`) : '';
   return `<div class="hd"><span class="bd">${WIND[m.seat(p)]}</span>${p === M.dealer ? `<span class="bd z">莊${M.n ? '連' + M.n : ''}</span>` : ''}<b>${nm(p)}</b>${S.ting[p] ? '<span class="bd d">叮</span>' : ''}${st}<i>${me ? '' : S.hand[p].length + ' 張　'}<span class="${M.cash[p] + owe < 0 ? 'neg' : 'pos'}">${$m(M.cash[p] + owe)}</span></i></div>${ml || fl ? `<div class="ml">${ml}${fl}</div>` : ''}<div class="rv">${S.disc[p].map((u, i) => T(kind(u), S.last && S.last.u === u ? 'last' : '')).join('')}</div>${up}`;
 }
 function draw() {
@@ -211,7 +211,7 @@ function pool() {
   const q = G.q?.t === 'exp' ? G.q : null, p = S.ex.pick;
   put(e, `<h2>${S.ex.no === 2 ? '第二次換牌：' : ''}${q ? `輪到你揀 ${S.ex.n} 張` : `等${sayer(p)}揀牌`}</h2><div class="pool" style="--n:${Math.min(S.pool.length, 12)}">${S.pool.map((o, i) => {
     const own = o.from === 0, by = o.by != null, f = q && q.forced.includes(o), sel = q && G.sel.includes(i);
-    return `<span class="t bk ${by ? 'gone' : own ? 'own' : ''} ${sel ? 'sel' : ''}" data-i="${i}"><s>${by ? nm(o.by).slice(0, 3) + '<br>攞咗' : own ? '你棄<br>嘅牌' : f ? '系統<br>已選' : ''}</s></span>`; }).join('')}</div><div>灰色「你棄嘅牌」唔可以揀返${q?.forced.length ? '；「系統已選」係為咗確保尾家有牌換' : ''}</div>`);
+    return `<span class="t bk ${by ? 'gone' : own ? 'own' : ''} ${sel ? 'sel' : ''}" data-i="${i}"><s>${by ? nm(o.by).slice(0, 3) + (o.sys ? '<br>系統<br>代選' : '<br>攞咗') : own ? '你棄<br>嘅牌' : f || o.sys ? '系統<br>代選' : ''}</s></span>`; }).join('')}</div><div>灰色「你棄嘅牌」唔可以揀返${q ? q.forced.length ? `；有 ${q.forced.length} 張由系統代選，唔可以改，因為尾家唔可以攞返自己棄嘅牌${q.forced.length < S.ex.n ? `。你自己揀其餘 ${S.ex.n - q.forced.length} 張` : '，請直接撳「確認換牌」'}` : '' : S.pool.some(o => o.sys) ? '；「系統代選」即係按規則或者時間到，由系統揀' : ''}</div>`);
 }
 function bubble(p, s) { layer.insertAdjacentHTML('beforeend', `<div class="bub b${p}">${s}</div>`); const e = layer.lastChild; setTimeout(() => e.remove(), 1000); }
 async function toast(h, ms) { layer.insertAdjacentHTML('beforeend', `<div class="toast">${h}</div>`); const e = layer.lastChild; await sleep(ms); e.remove(); }
@@ -225,7 +225,7 @@ function ask(q) {
     clearInterval(g.iv); g.iv = setInterval(() => {
       const n = Date.now(), dt = (n - t0) / 1000; t0 = n; if (g.net ? g.net.paused() : document.hidden || $('.ov')) return; g.tm.left -= g.net ? dt : .1; // 連線時開選單都照計時
       const s = Math.ceil(g.tm.left); if (s < prev && s <= 5 && s > 0) snd('tick'); prev = s; tick();
-      if (g.tm.left <= 0) answer(auto(q));
+      if (g.tm.left <= 0) answer(late(q, auto(q)));
     }, 100);
     draw();
   });
@@ -236,6 +236,12 @@ function auto(q) {
   if (q.t === 'exd') return { us: G.sel.concat(AI.loose(S.hand[0].filter(u => !G.sel.includes(u)), q.n - G.sel.length)) };
   if (q.t === 'exp') { const s = G.sel.map(i => S.pool[i]); for (const o of q.free) if (s.length < q.n && !s.includes(o)) s.push(o); return { os: s }; }
   return { a: q.t === 'ex2' ? 'no' : 'pass' };
+}
+/* 時間到：寫明系統代選咗邊幾張 */
+function late(q, a) {
+  const n = q.t === 'exd' || q.t === 'exp' ? q.n - G.sel.length : 0; if (n > 0) a.sys = n;
+  if (q.t === 'exd' || q.t === 'exp') toast(n > 0 ? `時間到，系統代選${q.t === 'exd' ? `棄牌<small>${a.us.slice(-n).map(u => kname(kind(u))).join('、')}</small>` : `咗 ${n} 張暗牌`}` : `時間到，系統代你確認<small>用返你自己揀嘅 ${q.n} 張</small>`, 2200);
+  return a;
 }
 function answer(a) { const r = G.res; if (!r) return; clearInterval(G.iv); G.q = G.res = null; G.sel = []; G.ting = false; draw(); r(a); }
 

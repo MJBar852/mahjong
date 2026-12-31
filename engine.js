@@ -328,9 +328,9 @@ class Match {
   }
 
   async exchange(n, no) {
-    const S = this.S, D = this.M.dealer; S.phase = 'ex'; S.fresh = []; S.pool = null; S.ex = { n, no, done: [false, false, false, false] };
+    const S = this.S, D = this.M.dealer; S.phase = 'ex'; S.fresh = []; S.pool = null; S.ex = { n, no, done: [false, false, false, false], sys: [0, 0, 0, 0] }; // sys：系統代選咗幾多張
     await this.io.ev('exstart');
-    const give = await Promise.all([0, 1, 2, 3].map(async p => { const a = await this.ask(p, { t: 'exd', n }); S.ex.done[p] = true; this.io.ev('exdone'); return a.us; }));
+    const give = await Promise.all([0, 1, 2, 3].map(async p => { const a = await this.ask(p, { t: 'exd', n }); S.ex.done[p] = true; S.ex.sys[p] = a.sys | 0; this.io.ev('exdone'); return a.us; }));
     S.pool = [];
     give.forEach((us, p) => us.forEach(u => { S.hand[p].splice(S.hand[p].indexOf(u), 1); S.pool.push({ u, from: p, by: null }); }));
     for (let i = S.pool.length - 1; i > 0; i--) { const j = this.rnd(i + 1); [S.pool[i], S.pool[j]] = [S.pool[j], S.pool[i]]; }
@@ -339,9 +339,10 @@ class Match {
       const p = (D + i) % 4; S.turn = p; S.ex.pick = p;
       const free = S.pool.filter(o => o.by == null && o.from !== p);
       const forced = i === 2 ? free.filter(o => o.from === (D + 3) % 4) : [];
-      await this.io.ev('expick', { p });
+      forced.forEach(o => { o.sys = true; }); await this.io.ev('expick', { p });
       const a = await this.ask(p, { t: 'exp', n, free, forced });
-      a.os.forEach(o => { o.by = p; }); got[p] = a.os.map(o => o.u);
+      const own = a.os.length - (a.sys | 0); a.os.forEach((o, j) => { o.by = p; if (j >= own) o.sys = true; }); // 代選嗰啲排最尾
+      got[p] = a.os.map(o => o.u);
       await this.io.ev('expicked', { p });
     }
     got.forEach((us, p) => { S.hand[p].push(...us); this.sort(p); });
