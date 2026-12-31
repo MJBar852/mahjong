@@ -248,7 +248,8 @@ stage.addEventListener('click', e => {
     if (a === 'log') return logView();
     if (a === 'sea') return seaView();
     if (a === 'fans') return fanView();
-    if (a === 'mute') { cfg.mute = !cfg.mute; keep(); b.textContent = cfg.mute ? '開聲' : '靜音'; return; }
+    if (a === 'mute') { cfg.mute = !cfg.mute; keep(); b.textContent = cfg.mute ? '開聲' : '靜音'; mus(); $('[data-a=mus]')?.replaceChildren(musT()); return; }
+    if (a === 'mus') { $('#lmus').onclick(); b.textContent = musT(); $('[data-a=mute]')?.replaceChildren(cfg.mute ? '開聲' : '靜音'); return; }
     if (a === 'quit') return quit();
     if (a === 'more') { G.more = +b.dataset.n; return G.end?.(); }
     if (a === 'end') return G.end?.();
@@ -282,7 +283,7 @@ stage.addEventListener('click', e => {
 /* 選單同紀錄 */
 const ov = (body, foot, id = '') => { layer.insertAdjacentHTML('beforeend', `<div class="ov" ${id && `id="${id}"`}><div>${body}</div><footer>${foot}</footer></div>`); };
 const close = '<button data-a="close">返回牌局</button>';
-function menu() { const c = G.cfg; ov(`<h2>選單</h2><p>$${c.x} 一底，$${c.y} 一番；打 ${G.m.total} 圈；${{ off: '唔換牌', all: '鋪鋪換牌' }[c.ex] || '彩骰換牌'}；流局${c.flowPass ? '過莊' : '唔過莊'}；${c.multi ? '容許' : '不容許'}一炮多響；番數表：${esc(c.preset || '原廠預設')}${c.debug && (c.ex || 'dice') === 'dice' ? '；Debug 彩骰已開' : ''}</p><p>設定已鎖定，打完先可以改。${!G.net ? '睇選單時會暫停倒數。離開後可以由呢鋪開頭繼續。' : net.H ? '倒數唔會停。你部手機負責派牌，離開咗全枱會停住等你返嚟。撳「結束比賽」就即刻完場：未打完嗰鋪唔計，拉莊數全部找清。' : '倒數唔會停。離開咗會由電腦代打，用返同一條連結就可以返嚟。'}</p>`, `<button data-a="log">每鋪計錢紀錄</button><button data-a="fans">番數表</button><button data-a="mute">${cfg.mute ? '開聲' : '靜音'}</button><button class="q" data-a="quit">離開牌局</button>${net?.H ? '<button class="q" data-a="kill">結束比賽，計數</button>' : ''}${close}`); }
+function menu() { const c = G.cfg; ov(`<h2>選單</h2><p>$${c.x} 一底，$${c.y} 一番；打 ${G.m.total} 圈；${{ off: '唔換牌', all: '鋪鋪換牌' }[c.ex] || '彩骰換牌'}；流局${c.flowPass ? '過莊' : '唔過莊'}；${c.multi ? '容許' : '不容許'}一炮多響；番數表：${esc(c.preset || '原廠預設')}${c.debug && (c.ex || 'dice') === 'dice' ? '；Debug 彩骰已開' : ''}</p><p>設定已鎖定，打完先可以改。${!G.net ? '睇選單時會暫停倒數。離開後可以由呢鋪開頭繼續。' : net.H ? '倒數唔會停。你部手機負責派牌，離開咗全枱會停住等你返嚟。撳「結束比賽」就即刻完場：未打完嗰鋪唔計，拉莊數全部找清。' : '倒數唔會停。離開咗會由電腦代打，用返同一條連結就可以返嚟。'}</p>`, `<button data-a="log">每鋪計錢紀錄</button><button data-a="fans">番數表</button><button data-a="mus">${musT()}</button><button data-a="mute">${cfg.mute ? '開聲' : '靜音'}</button><button class="q" data-a="quit">離開牌局</button>${net?.H ? '<button class="q" data-a="kill">結束比賽，計數</button>' : ''}${close}`); }
 /* 食糊嗰刻嘅牌海，逐隻編號畀人手數 */
 function seaView() {
   const o = G.m.out, S = G.m.S, last = o.type === 'ron' ? o.uid : null, rob = o.rob; let n = 0;
@@ -380,7 +381,7 @@ const EV = {
     layer.innerHTML = `<div class="mid" id="seat" style="top:14%"><h2>隨機執位</h2><div class="seats">${o.map((p, i) => `<div style="animation-delay:${i * .45}s">${T(27 + i)}<b>${nm(p)}</b><br>${i ? POS[p] || '你' : '<span class="bd z">莊家</span>'}</div>`).join('')}</div></div>`; snd('dice'); await sleep(3400); if (G) layer.innerHTML = '';
   },
   async show(o) {
-    G.reveal = true; draw(); if (o.type === 'flow') await toast('流局', 1300); else { o.wins.forEach(w => bubble(w.w, o.type === 'self' ? '自摸！' : o.type === 'flower' ? '八隻花！' : '食糊！')); snd('win'); o.wins.forEach((w, i) => setTimeout(() => voice(w.w, o.type === 'self' ? '自摸' : '食糊'), 250 + i * 750)); await sleep(1700 + (o.wins.length - 1) * 600); if (o.wins.some(w => w.w === 0)) { await CHEERS.play(layer, audio(), FAST); } }
+    G.reveal = true; draw(); if (o.type === 'flow') await toast('流局', 1300); else { o.wins.forEach(w => bubble(w.w, o.type === 'self' ? '自摸！' : o.type === 'flower' ? '八隻花！' : '食糊！')); snd('win'); o.wins.forEach((w, i) => setTimeout(() => voice(w.w, o.type === 'self' ? '自摸' : '食糊'), 250 + i * 750)); await sleep(1700 + (o.wins.length - 1) * 600); await CHEERS.play(layer, audio(), FAST, !!G?.net); }
   },
   async end(o) {
     await EV.show(o); if (!G) return; G.give = []; endView(o); await new Promise(r => { G.end = r; }); $('#end')?.remove(); return { surrender: G.give };
@@ -392,7 +393,6 @@ function overView(host) {
     ov(`<h2>打完 ${G.m.total} 圈</h2><table>${r.map((p, i) => `<tr><td>第 ${i + 1} 名　${nm(p)}</td><td class="${c[p] < 0 ? 'neg' : 'pos'}"><b>${$m(c[p])}</b></td></tr>`).join('')}</table><p>${host ? '<b>想繼續？</b>會用而家嘅輸贏結餘打落去。注碼、番數表同所有規則都照舊，唔可以改。' : '等房主決定繼續定結束。'}</p>`, `${host ? '<button class="r" data-a="more" data-n="1">繼續打 1 圈</button><button class="r" data-a="more" data-n="4">繼續打 4 圈</button>' : ''}<button data-a="log">每鋪計錢紀錄</button><button class="q" data-a="end">${G.net ? (host ? '結束，返回房間' : '離開') : '結束，返回開房'}</button>`, 'end');
 }
 async function play(saved) {
-  INTRO.stop();
   if (saved) saved.cfg.fan = { ...defFan(), ...saved.cfg.fan };
   const c = saved ? saved.cfg : JSON.parse(JSON.stringify(cfg)), ai = ['阿明', '家姐', '陳師傅'].sort(() => Math.random() - .5), g = G = { cfg: c, names: saved ? saved.names : [c.name, ...ai], sel: [], alive: true, give: [] };
   const never = new Promise(() => {});
@@ -405,7 +405,7 @@ async function play(saved) {
 }
 /* 試睇一炮兩響、三響嘅結算版面：真計番、真調整，但唔會掂到儲存咗嘅牌局 */
 async function demo(n) {
-  INTRO.stop(); const c = JSON.parse(JSON.stringify(cfg)), used = new Set(), e = () => [[], [], [], []];
+  const c = JSON.parse(JSON.stringify(cfg)), used = new Set(), e = () => [[], [], [], []];
   const t = k => { for (let i = 0; i < 4; i++) if (!used.has(k * 4 + i)) { used.add(k * 4 + i); return k * 4 + i; } }, L = a => a.map(t).sort((a, b) => a - b);
   const g = G = { cfg: c, names: [c.name, '阿明', '家姐', '陳師傅'], sel: [], alive: true, give: [], demo: true }, m = g.m = new Match(c, { human: p => !p, save() {}, ask() {}, async ev() {} }), M = m.M;
   Object.assign(M, { dealer: n === 3 ? 0 : 1, n: n === 3 ? 0 : 1, hand: 2 }); if (n === 3) M.debt[0][1] = 40; else M.debt[1][0] = 50;
@@ -416,7 +416,7 @@ async function demo(n) {
   m.finish({ type: 'ron', winners: n === 3 ? [1, 2, 3] : [1, 2], from: 0, uid }); draw(); endView(m.out); await new Promise(x => { g.end = x; }); quit();
 }
 $('#dm2').onclick = () => demo(2); $('#dm3').onclick = () => demo(3);
-$('#dmw').onclick = () => { INTRO.stop(); if ($('.cheers')) return; CHEERS.play(document.body, audio()); $('.cheers').classList.add('full'); };
+$('#dmw').onclick = () => { if ($('.cheers')) return; CHEERS.play(document.body, audio()); $('.cheers').classList.add('full'); };
 const boom = m => { if ($('#err')) return; document.body.insertAdjacentHTML('beforeend', `<div id="err" style="position:fixed;inset:auto 16px 16px;z-index:99;background:#7a1a13;padding:14px;border-radius:12px">程式出錯，今鋪可以由頭再打。<br><small>${esc(m)}</small><br><button id="re" style="margin-top:8px">重新載入</button></div>`); $('#re').onclick = () => location.reload(); };
 addEventListener('error', e => boom(e.message)); addEventListener('unhandledrejection', e => boom(e.reason?.message || e.reason));
 $('#start').onclick = () => { if (net?.backRoom()) return; if (!cfg.sex) { $('#sex').classList.add('bad'); $('#sex').scrollIntoView({ block: 'center' }); $('#sex').previousElementSibling.querySelector('small').textContent = '請先揀性別，再開始打牌'; return; } play(); }; $('#resume').onclick = () => play(store.get('match'));
@@ -424,20 +424,25 @@ $('#start').onclick = () => { if (net?.backRoom()) return; if (!cfg.sex) { $('#s
 const PG = ['cover', 'howv', 'exv', 'supv', 'lobby', 'onl', 'room']; let back = 'lobby';
 const page = id => { back = PG.find(x => !$('#' + x).hidden) || 'lobby'; PG.forEach(x => { $('#' + x).hidden = x !== id; }); scrollTo(0, 0); };
 document.querySelectorAll('[data-back]').forEach(b => { b.onclick = () => page(back); });
-const mus = () => { for (const i of ['#cmus', '#lmus']) { $(i).textContent = cfg.music ? '音樂：開' : '音樂：關'; $(i).setAttribute('aria-pressed', cfg.music); } };
-for (const i of ['#cmus', '#lmus']) $(i).onclick = () => { cfg.music = !cfg.music; keep(); mus(); cfg.music ? INTRO.play() : INTRO.stop(); };
-addEventListener('pointerdown', e => { if (cfg.music && !G && !VOICE.rec && $('#voicev').hidden && !e.target.closest?.('#cmus,#lmus,#start,#resume,#vopen')) INTRO.play(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) INTRO.stop(); });
+/* 音樂：靜音等於全部冇聲，所以喺大廳開返音樂會順便取消靜音 */
+const musOn = () => cfg.music && !cfg.mute, musT = () => musOn() ? '音樂：開' : '音樂：關';
+const musL = () => { for (const i of ['#cmus', '#lmus']) if ($(i).textContent !== musT()) { $(i).textContent = musT(); $(i).setAttribute('aria-pressed', musOn()); } }, mus = () => { musL(); MUSIC.tick(); };
+for (const i of ['#cmus', '#lmus']) $(i).onclick = () => { if (musOn()) cfg.music = false; else { cfg.music = true; cfg.mute = false; } keep(); mus(); };
+setInterval(musL, 700); // 登入之後設定可能會變
+MUSIC.rule(() => {
+  if (!musOn() || VOICE.rec || !$('#voicev').hidden) return null;
+  if (!G || G.demo) return 'lobby';
+  return !G.reveal && !$('#end') && G.m?.S?.ting?.some(Boolean) ? 'tense' : 'play';
+});
 $('#howt').innerHTML = INTRO.HOW;
 $('#chow').onclick = $('#lhow').onclick = () => page('howv');
 $('#exb').onclick = () => { $('#ext').innerHTML = INTRO.exText(MJ.DICE, die); page('exv'); };
 $('#enter').onclick = () => page('lobby');
 $('#csup').onclick = $('#lsup').onclick = () => { INTRO.support($('#supt'), $('#pay')); page('supv'); };
-$('#vopen').addEventListener('click', () => INTRO.stop());
 mus(); if (Date.now() - reopen < 90000) { vopen(); vmsg('用得咪喇，再撳一次開始錄'); } else if (!window.MJ_NOCOVER) { $('#lobby').hidden = true; $('#cover').hidden = false; }
 lobby(); if (!window.FB) sync(); else {
   net = NET({ $, esc, store, cfg, EV, FAST, get G() { return G; }, set G(g) { G = g; }, ask, ov, draw, endView, overView, keep, lobby, page, sync: sync2, endShow: o => EV.show(o), rnd: Math.random,
-    open() { INTRO.stop(); layer.innerHTML = ''; stage.querySelectorAll('.pn,#inf,#act,#hand').forEach(e => { e.innerHTML = ''; e._h = null; }); [...PG, 'fanv', 'voicev'].forEach(x => { $('#' + x).hidden = true; }); stage.hidden = false; fit(); },
+    open() { layer.innerHTML = ''; stage.querySelectorAll('.pn,#inf,#act,#hand').forEach(e => { e.innerHTML = ''; e._h = null; }); [...PG, 'fanv', 'voicev'].forEach(x => { $('#' + x).hidden = true; }); stage.hidden = false; fit(); },
     shut() { layer.innerHTML = ''; stage.hidden = true; } });
   $('#online').hidden = false; $('#online').onclick = () => net.open(); $('#enter').className = ''; $('#enter').textContent = '自己對電腦'; window.__NET = net;
 } window.__G = () => G; window.__draw = draw;

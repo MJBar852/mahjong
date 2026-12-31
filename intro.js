@@ -1,28 +1,7 @@
-/* 封面音樂、玩法說明、換牌條件、支持開發 */
+/* 玩法說明、換牌條件、支持開發 */
 const INTRO = (() => {
   /* 收款連結。PayPal.me 或者 Ko-fi 之類；要帶金額就寫 {amt}，例如 https://paypal.me/xxx/{amt} */
   const DONATE = { link: '', amounts: [5, 10, 20, 50] };
-
-  /* 原創五聲音階小調，用瀏覽器即時彈奏，唔使下載音樂檔 */
-  let ac, out, tm = 0, bar = 0, next = 0;
-  const N = { d: 293.66, e: 329.63, g: 392, a: 440, b: 493.88, D: 587.33, E: 659.26, G: 783.99 };
-  const TUNE = ['g a b D', 'E . D b', 'a . b a', 'g . e d', 'e g a b', 'D . b a', 'g a e d', 'g . . .', 'D E G E', 'D . b a', 'b D a g', 'e . g .', 'a b D b', 'a . g e', 'd e g a', 'g . . .'], BASS = [98, 123.47, 110, 73.42, 82.41, 98, 73.42, 98];
-  function pluck(f, t, v, len) {
-    const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0005, t + len); g.connect(out);
-    for (const [m, ty, a] of [[1, 'triangle', 1], [2.003, 'sine', .28]]) { const o = ac.createOscillator(), h = ac.createGain(); o.type = ty; o.frequency.setValueAtTime(f * m * 1.012, t); o.frequency.exponentialRampToValueAtTime(f * m, t + .05); h.gain.value = a; o.connect(h).connect(g); o.start(t); o.stop(t + len); }
-  }
-  function fill() {
-    while (next < ac.currentTime + .6) { TUNE[bar % 16].split(' ').forEach((n, i) => { if (N[n]) pluck(N[n], next + i * .36, .2, 1.5); }); const b = BASS[(bar >> 1) % 8]; pluck(b, next, .22, 2); pluck(b * 1.5, next + .72, .1, 1.4); next += 1.44; bar++; }
-  }
-  function play() {
-    if (tm) { if (ac.state !== 'running') ac.resume(); return; }
-    try {
-      ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
-      out = ac.createGain(); out.gain.value = .5; const d = ac.createDelay(1), fb = ac.createGain(); d.delayTime.value = .27; fb.gain.value = .26; out.connect(ac.destination); out.connect(d); d.connect(fb); fb.connect(d); fb.connect(ac.destination);
-      bar = 0; next = ac.currentTime + .1; fill(); tm = setInterval(fill, 250);
-    } catch { tm = 0; }
-  }
-  function stop() { if (!tm) return; clearInterval(tm); tm = 0; const o = out; try { o.gain.setTargetAtTime(0, ac.currentTime, .12); setTimeout(() => o.disconnect(), 900); } catch {} }
 
   const HOW = `
 <h2>目標</h2><p>四個人打，每人 16 隻牌。最快砌成 <b>5 組牌加 1 對眼</b>（共 17 隻）就食糊。一組可以係順子（例如三四五萬）或者刻子（三隻一樣）。</p>
@@ -45,5 +24,5 @@ const INTRO = (() => {
     box.onclick = e => { const m = e.target.dataset.m; if (m) { amt = +m; box.querySelector('#oam').value = ''; upd(); } };
     box.oninput = e => { const v = Math.round(+e.target.value); if (v > 0 && v < 10000) { amt = v; upd(); } }; upd();
   }
-  return { play, stop, HOW, exText, support, DONATE, get on() { return !!tm; } };
+  return { HOW, exText, support, DONATE };
 })();

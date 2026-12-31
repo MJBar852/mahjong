@@ -32,16 +32,16 @@ const CHEERS = (() => {
     return () => { try { out.gain.setTargetAtTime(0, ac.currentTime, .05); setTimeout(() => lim.disconnect(), 400); } catch {} };
   }
 
-  /* 播一次；撳一下就跳過。host 係放動畫嘅元素，ac 冇畀就靜音 */
-  function play(host, ac, fast = 1) {
+  /* 播一次；撳一下就跳過；must 就一定要播完。host 係放動畫嘅元素，ac 冇畀就靜音 */
+  function play(host, ac, fast = 1, must = false) {
     return new Promise(done => {
       const e = document.createElement('div'); e.className = 'cheers'; e.setAttribute('role', 'img'); e.setAttribute('aria-label', '食糊慶祝，兩支啤酒碰樽');
-      e.innerHTML = `<div class="btl" style="--s:-1">${bottle(0)}</div><div class="btl" style="--s:1">${bottle(1)}</div><b class="hit" style="--t:${HIT1}s"></b><b class="hit" style="--t:${HIT2}s"></b><div class="yay">Cheers！</div>${Array.from({ length: 80 }, () => { const r = Math.random; return `<i class="cf" style="left:${r() * 100}%;background:${COL[r() * 5 | 0]};--d:${(POP + .2 + r() * 1.5).toFixed(2)}s;--l:${(1.5 + r() * .9).toFixed(2)}s;--x:${(r() * 16 - 8).toFixed(1)};--r:${(r() * 1400 - 700) | 0}deg;--a:${(.6 + r()).toFixed(2)}"></i>`; }).join('')}<small>撳一下跳過</small>`;
-      host.append(e); let off, over = false; if (ac) try { off = sound(ac); } catch {}
+      e.innerHTML = `<div class="btl" style="--s:-1">${bottle(0)}</div><div class="btl" style="--s:1">${bottle(1)}</div><b class="hit" style="--t:${HIT1}s"></b><b class="hit" style="--t:${HIT2}s"></b><div class="yay">Cheers！</div>${Array.from({ length: 80 }, () => { const r = Math.random; return `<i class="cf" style="left:${r() * 100}%;background:${COL[r() * 5 | 0]};--d:${(POP + .2 + r() * 1.5).toFixed(2)}s;--l:${(1.5 + r() * .9).toFixed(2)}s;--x:${(r() * 16 - 8).toFixed(1)};--r:${(r() * 1400 - 700) | 0}deg;--a:${(.6 + r()).toFixed(2)}"></i>`; }).join('')}${must ? '' : '<small>撳一下跳過</small>'}`;
+      host.append(e); MUSIC.duck(true); let off, over = false; if (ac) try { off = sound(ac); } catch {}
       const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-      const end = skip => { if (over) return; over = true; clearTimeout(tm); if (skip) off?.(); e.remove(); done(); }, tm = setTimeout(end, MS / fast);
+      const end = skip => { if (over) return; over = true; clearTimeout(tm); if (skip) off?.(); e.remove(); MUSIC.duck(false); done(); }, tm = setTimeout(end, MS / fast);
       if (still) e.classList.add('still');
-      e.addEventListener('click', ev => { ev.stopPropagation(); end(true); });
+      e.addEventListener('click', ev => { ev.stopPropagation(); if (!must) end(true); });
     });
   }
   return { play, sound, MS };
