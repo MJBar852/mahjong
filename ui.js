@@ -431,10 +431,11 @@ const PG = ['cover', 'howv', 'exv', 'supv', 'lobby', 'onl', 'room']; let back = 
 const page = id => { back = PG.find(x => !$('#' + x).hidden) || 'lobby'; PG.forEach(x => { $('#' + x).hidden = x !== id; }); scrollTo(0, 0); };
 document.querySelectorAll('[data-back]').forEach(b => { b.onclick = () => page(back); });
 /* 音樂：靜音等於全部冇聲，所以喺大廳開返音樂會順便取消靜音 */
-const musOn = () => cfg.music && !cfg.mute, musT = () => musOn() ? '音樂：開' : '音樂：關';
+const musOn = () => cfg.music && !cfg.mute, musT = () => !musOn() ? '音樂：關' : MUSIC.locked ? '♪ 撳一下播音樂' : '音樂：開';
+let lock = false; addEventListener('pointerdown', () => { lock = MUSIC.locked; }, true); // 未有聲嗰陣撳音樂掣，係開聲，唔係熄
 const musL = () => { for (const i of ['#cmus', '#lmus']) if ($(i).textContent !== musT()) { $(i).textContent = musT(); $(i).setAttribute('aria-pressed', musOn()); } }, mus = () => { musL(); MUSIC.tick(); };
-for (const i of ['#cmus', '#lmus']) $(i).onclick = () => { if (musOn()) cfg.music = false; else { cfg.music = true; cfg.mute = false; } keep(); mus(); };
-setInterval(musL, 700); // 登入之後設定可能會變
+for (const i of ['#cmus', '#lmus']) $(i).onclick = () => { if (musOn() && lock) lock = false; else if (musOn()) cfg.music = false; else { cfg.music = true; cfg.mute = false; } keep(); mus(); };
+setInterval(musL, 300); // 登入之後設定可能會變
 MUSIC.rule(() => {
   if (!musOn() || VOICE.rec || !$('#voicev').hidden) return null;
   if (!G || G.demo) return 'lobby';

@@ -4,12 +4,14 @@ const MUSIC = (() => {
   const src = {}, buf = {}, VOL = { lobby: .5, play: .17, tense: .42 };
   let ac, bus, cur = null, want = () => null, duck = false, opened = false;
   // 音樂檔頭尾各多 0.25 秒同一段循環，所以由邊度起計都接得順
-  const add = (n, len, b64) => { src[n] = { len, b64 }; };
+  const add = (n, len, b64) => { src[n] = { len, b64 }; pre(); };
+  // 未撳畫面都可以預先解碼，一撳就即刻有聲；逐首嚟，費事慢機窒
+  function pre() { if (!ac) return; const L = ['lobby', 'play', 'tense']; if (L.some(n => buf[n] && !buf[n].b && !buf[n].bad)) return; const n = L.find(n => src[n] && !buf[n]); if (n) decode(n); }
   function decode(n) {
     if (buf[n] || !src[n]) return; const { len, b64 } = src[n]; buf[n] = { len };
     try {
       const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
-      const ok = b => { buf[n].b = b; src[n].b64 = ''; tick(); }, bad = () => { buf[n].bad = true; };
+      const ok = b => { buf[n].b = b; src[n].b64 = ''; tick(); pre(); }, bad = () => { buf[n].bad = true; pre(); };
       const p = ac.decodeAudioData(a.buffer, ok, bad); p?.catch?.(() => {});
     } catch { buf[n].bad = true; }
   }
@@ -22,19 +24,20 @@ const MUSIC = (() => {
       if (ac.state !== 'running') { ac.resume()?.catch?.(() => {}); return; }
       const v = duck ? .22 : 1; if (bus.v !== v) { bus.v = v; bus.gain.setTargetAtTime(v, ac.currentTime, .15); }
       if (cur?.n === n) return;
-      decode(n); if (!buf[n]?.b) { if (n === 'lobby' || cur?.n === 'lobby') off(); return; }
+      decode(n); if (!buf[n]?.b) return; // 未準備好就繼續播緊嗰首，唔好靜咗
       off(n === 'tense' ? .3 : .8);
       const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; s.buffer = buf[n].b; s.loop = true; s.loopStart = .1; s.loopEnd = .1 + buf[n].len;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(VOL[n], t + (n === 'tense' ? .15 : .6)); s.connect(g).connect(bus); s.start(t, .25); cur = { n, s, g };
-      if (n === 'play') decode('tense');
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(VOL[n], t + (n === 'tense' ? .15 : .25)); s.connect(g).connect(bus); s.start(t, .25); cur = { n, s, g };
     } catch {}
   }
   // 瀏覽器規定要玩家掂過畫面先可以出聲
   function open() {
-    try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); bus = ac.createGain(); bus.v = 1; bus.connect(ac.destination); } opened = true; if (ac.state !== 'running') ac.resume()?.catch?.(() => {}); } catch { return; }
+    try { make(); opened = true; if (ac.state !== 'running') ac.resume()?.then?.(tick, () => {}); } catch { return; }
     tick();
   }
+  function make() { if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)(); bus = ac.createGain(); bus.v = 1; bus.connect(ac.destination); ac.onstatechange = () => { if (ac.state === 'running') opened = true; tick(); }; if (ac.state === 'running') opened = true; }
+  try { make(); } catch {}
   for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, open, { capture: true, passive: true });
   document.addEventListener('visibilitychange', tick); setInterval(tick, 300);
-  return { add, tick, rule(f) { want = f; }, duck(v) { duck = v; tick(); }, get on() { return cur ? cur.n : null; }, get ctx() { return ac; }, buf };
+  return { add, tick, rule(f) { want = f; }, duck(v) { duck = v; tick(); }, get on() { return cur ? cur.n : null; }, get locked() { return !opened || ac?.state !== 'running'; }, get ctx() { return ac; }, buf };
 })();
