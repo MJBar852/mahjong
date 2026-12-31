@@ -50,7 +50,7 @@ async function sync2(db, id, owner, text) {
     store.set('presets', presets); store.set('ids', ids); pick(cfg.preset); VOICE.sync(db, id, owner).then(() => { lobby(); if (!$('#voicev').hidden && !VOICE.rec) vdraw(); }); cloud(text); lobby();
 }
 $('#fan').innerHTML = $('#cfan').innerHTML = [4, 13, 31, 18, 27].map((k, i) => T(k, '', `style="--d:${i - 2};--i:${i}"`)).join('');
-$('#chips').innerHTML = [[10, 2], [20, 5], [50, 10], [100, 20]].map(([a, b]) => `<button class="q" data-c="${a},${b}">${a}／${b}</button>`).join('');
+$('#chips').innerHTML = [[5, 1], [10, 2], [20, 5], [50, 10], [100, 20]].map(([a, b]) => `<button class="q" data-c="${a},${b}">${a}／${b}</button>`).join('');
 function lobby() {
   $('#name').value = cfg.name; $('#x').value = cfg.x; $('#y').value = cfg.y; eg();
   document.querySelectorAll('.seg').forEach(s => s.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === JSON.stringify(cfg[s.dataset.k]))));
