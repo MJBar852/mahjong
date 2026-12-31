@@ -71,7 +71,7 @@ const NET = U => {
     L('p', 'value', s => { const v = s.val() || {}; for (const k of on4) { const a = v[k]; R.away[k] = !a || a.on || a.ai ? 0 : R.away[k] || Date.now(); } R.p = v; if (!R.host && R.pub && v[i]?.uid !== me.uid) return gone(s.val() ? '房主將你移離咗呢間房' : '房主已經解散呢間房'); if (v[i] && !v[i].on && up && !document.hidden && !R.left) here(); banner(); draw(); H?.chk?.(); });
     L('pub', 'value', s => { const v = s.val(); if (!v) return gone(R.host ? '' : '房主已經解散呢間房'); const was = R.pub?.st; R.pub = v; R.cfg = JSON.parse(v.cfg); draw(); if (v.st === 'play' && !H && !C) R.host ? resume() : !R.left && follow(); if (v.st !== 'play') { if (R.left) { R.left = null; here(); } if (was === 'play' && C) stop(); } draw(); });
     if (up) here(); const mv = VOICE.clips.me; (Object.keys(mv).length ? room('v/' + i).set(J(mv)) : room('v/' + i).remove()).catch(() => {});
-    L('v', 'child_added', gotV); L('v', 'child_changed', gotV); U.page('room'); draw();
+    L('v', 'child_added', gotV); L('v', 'child_changed', gotV); $('#rgo').disabled = true; $('#rcode').textContent = code; for (const x of ['#rps', '#rset', '#rres']) $(x).innerHTML = ''; $('#rmsg').textContent = '入緊房…'; U.page('room'); draw();
   }
   const gotV = s => { if (+s.key !== R.i) try { VOICE.clips['s' + s.key] = JSON.parse(s.val()); } catch {} };
   function here() { if (!R || R.left) return; const o = room(`p/${R.i}/on`); o.onDisconnect().set(false).catch(() => {}); o.set(!(R.host && document.hidden)).catch(() => {}); }
@@ -83,7 +83,7 @@ const NET = U => {
   const lock = async () => { try { if (U.G?.net && !document.hidden) wake = await navigator.wakeLock?.request('screen'); } catch {} };
 
   /* ---------- 房間頁 ---------- */
-  const rdy = k => R.p[k] && (k === 0 || R.p[k].ai || R.p[k].rd === R.pub.rev);
+  const rdy = k => R.pub && R.p[k] && (k === 0 || R.p[k].ai || R.p[k].rd === R.pub.rev);
   function draw() {
     if (!R?.pub) return; const c = R.cfg, full = on4.every(k => R.p[k]), all = full && on4.every(k => rdy(k) && (R.p[k].on || R.p[k].ai));
     $('#rcode').textContent = R.code; const e = R.left || (R.pub.end && JSON.parse(R.pub.end));
@@ -96,7 +96,7 @@ const NET = U => {
     $('#rmsg').textContent = R.host ? (all ? '四人齊，可以開始' : !full ? `仲差 ${on4.filter(k => !R.p[k]).length} 個人，將號碼或者連結傳畀朋友，或者用電腦凳腳` : '等緊大家準備好') : r ? '等房主開始' : '睇清楚設定，再撳「準備好」';
   }
   $('#room').addEventListener('click', async e => {
-    const b = e.target.closest('[data-r]'); if (!b || !R) return; const a = b.dataset.r;
+    const b = e.target.closest('[data-r]'); if (!b || !R || (!R.pub && b.dataset.r !== 'leave')) return; const a = b.dataset.r;
     if (a === 'share') { const url = location.origin + location.pathname + '?r=' + R.code; try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: '換牌台灣牌', text: `入房打牌，房間號碼 ${R.code}`, url }); else { await navigator.clipboard.writeText(url); $('#rmsg').textContent = '已複製連結'; } } catch (x) { if (x.name !== 'AbortError') $('#rmsg').textContent = url; } }
     if (a === 'kick') room('p/' + b.dataset.k).remove();
     if (a === 'ai') { const k = +b.dataset.k, n = ['阿明', '家姐', '陳師傅'].find(x => !on4.some(i => R.p[i]?.name === x)) || '電腦'; room('p/' + k).transaction(c => c ? undefined : { uid: 'ai', name: n, sex: n === '家姐' ? 'f' : 'm', on: true, ai: true }, undefined, false).catch(() => {}); }
@@ -106,7 +106,7 @@ const NET = U => {
   });
   let edit = false; const toEdit = t => { edit = true; document.body.classList.add('inroom'); $('#start').textContent = t; U.page('lobby'); U.lobby(); };
   /* 開局設定頁撳返回：有改過先出新版本，所有準備好自動取消 */
-  function backRoom() { if (!edit) return false; edit = false; if (!R) { document.body.classList.remove('inroom'); $('#start').textContent = '開始打牌'; U.page('onl'); acct(); return true; } document.body.classList.remove('inroom'); $('#start').textContent = '開始打牌'; const n = J(roomCfg()); if (R.host && n !== R.pub.cfg) room('pub').update({ cfg: n, rev: R.pub.rev + 1 }); if (cfg.name !== R.p[0]?.name || cfg.sex !== R.p[0]?.sex) room('p/0').update({ name: cfg.name, sex: cfg.sex || 'x' }); U.page('room'); draw(); return true; }
+  function backRoom() { if (!edit) return false; edit = false; if (!R) { document.body.classList.remove('inroom'); $('#start').textContent = '開始打牌'; U.page('onl'); acct(); return true; } document.body.classList.remove('inroom'); $('#start').textContent = '開始打牌'; const n = J(roomCfg()); if (R.host && R.pub && n !== R.pub.cfg) room('pub').update({ cfg: n, rev: R.pub.rev + 1 }); if (cfg.name !== R.p[0]?.name || cfg.sex !== R.p[0]?.sex) room('p/0').update({ name: cfg.name, sex: cfg.sex || 'x' }); U.page('room'); draw(); return true; }
 
   /* ---------- 畫面共用 ---------- */
   function table(seat, m) { // seat = 自己嘅絕對座位
