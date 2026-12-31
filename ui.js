@@ -263,6 +263,7 @@ stage.addEventListener('click', e => {
     if (a === 'more') { G.more = +b.dataset.n; return G.end?.(); }
     if (a === 'end') return G.end?.();
     if (a === 'adj') return adOpen(+b.dataset.w);
+    if (a === 'wish') return wish();
     if (a === 'aclose') { ad = null; return b.closest('.ov').remove(); }
     if (a === 'areset') return adDone(null);
     if (a === 'aok') { const f = {}; for (const n in ad.v) if (ad.v[n] !== ad.orig[n]) f[n] = ad.v[n]; return adDone(Object.keys(f).length ? f : null); }
@@ -310,7 +311,7 @@ function calc(o) {
   for (const w of o.wins) {
     const mine = w.w === o.dealer, dp = w.pays.find(p => p.df), sub = k => w.list.filter(f => !f.off && cat(f.n) === k).reduce((a, f) => a + f.f, 0);
     const rows = (k, none) => `<tr class="ct"><th>${k}</th><th>${sub(k)} 番</th></tr>` + (w.list.filter(f => cat(f.n) === k).map(f => `<tr class="${f.off ? 'off' : ''}"><td><span>${f.n}${f.q > 1 ? ` ×${f.q}` : ''}</span>${f.was != null ? `<em class="was">人手改，原本 ${f.was}</em>` : f.off ? `（${f.off}）` : f.n === '無字花' ? '（已包無花、無番子）' : f.n === '雞胡' ? '（得 1 番或以下，額外補足）' : ''}</td><td>${f.off ? '唔計' : f.f}</td></tr>`).join('') || `<tr class="off"><td>${none}</td><td>0</td></tr>`);
-    h += `<p class="who"><span>${nm(w.w)}</span><span class="bd ${mine ? 'z' : ''}">${mine ? dn : '閒家'}</span><span>坐${st(w.w)}</span><span>第 ${(o.lap ?? R) + 1} 圈（${WIND[R]}圈）</span>${o.pool != null ? (o.edit && G.m.S ? `<button class="q" data-a="sea">牌海 ${o.pool} 隻，撳入嚟數</button>` : `<span>牌海 ${o.pool} 隻${o.type === 'ron' ? '（連出沖嗰隻）' : ''}</span>`) : ''}${mine ? '' : `<span>${dn}係${nm(o.dealer)}</span>`}${w.manual ? '<span class="bd d">已人手調整</span>' : ''}${o.edit ? `<button class="q" data-a="adj" data-w="${w.w}">番數唔啱？調整</button>` : ''}</p><div class="cols"><table><tr class="ct"><th>莊</th><th>${dp ? dp.df : 0} 番</th></tr><tr class="${dp ? '' : 'off'}"><td>${dp ? `${dn}${mine ? '，每家都計' : `，只計${nm(o.dealer)}嗰份`}` : '今鋪輸贏冇莊家份'}</td><td>${dp ? dp.df : 0}</td></tr>${rows('花', '冇花')}${rows('字', '番子冇番計')}${rows('牌型', '冇特別牌型')}${w.pays[0]?.mf ? `<tr class="ct"><th>多響</th><th>${w.pays[0].mf} 番</th></tr><tr><td>一炮${(o.nw || o.wins.length) === 3 ? '三' : '兩'}響，每位贏家都加</td><td>${w.pays[0].mf}</td></tr>` : ''}</table><div>${w.pays.map(p => `<p class="ln">${nm(p.l)}（${st(p.l)}${p.l === o.dealer ? '，莊家' : ''}）：<br>莊 ${p.df} + 花 ${sub('花')} + 字 ${sub('字')} + 牌型 ${sub('牌型')}${p.mf ? ` + 多響 ${p.mf}` : ''} = ${p.fan} 番<br>$${c.x} + ${p.fan} × $${c.y} = <b>$${p.amt}</b></p>`).join('')}</div></div>`;
+    h += `<p class="who"><span>${nm(w.w)}</span><span class="bd ${mine ? 'z' : ''}">${mine ? dn : '閒家'}</span><span>坐${st(w.w)}</span><span>第 ${(o.lap ?? R) + 1} 圈（${WIND[R]}圈）</span>${o.pool != null ? (o.edit && G.m.S ? `<button class="q" data-a="sea">牌海 ${o.pool} 隻，撳入嚟數</button>` : `<span>牌海 ${o.pool} 隻${o.type === 'ron' ? '（連出沖嗰隻）' : ''}</span>`) : ''}${mine ? '' : `<span>${dn}係${nm(o.dealer)}</span>`}${w.manual ? '<span class="bd d">已人手調整</span>' : ''}${o.edit ? `<button class="q" data-a="adj" data-w="${w.w}">計番唔啱你心水？撳入嚟人手調整！</button>` : ''}</p><div class="cols"><table><tr class="ct"><th>莊</th><th>${dp ? dp.df : 0} 番</th></tr><tr class="${dp ? '' : 'off'}"><td>${dp ? `${dn}${mine ? '，每家都計' : `，只計${nm(o.dealer)}嗰份`}` : '今鋪輸贏冇莊家份'}</td><td>${dp ? dp.df : 0}</td></tr>${rows('花', '冇花')}${rows('字', '番子冇番計')}${rows('牌型', '冇特別牌型')}${w.pays[0]?.mf ? `<tr class="ct"><th>多響</th><th>${w.pays[0].mf} 番</th></tr><tr><td>一炮${(o.nw || o.wins.length) === 3 ? '三' : '兩'}響，每位贏家都加</td><td>${w.pays[0].mf}</td></tr>` : ''}</table><div>${w.pays.map(p => `<p class="ln">${nm(p.l)}（${st(p.l)}${p.l === o.dealer ? '，莊家' : ''}）：<br>莊 ${p.df} + 花 ${sub('花')} + 字 ${sub('字')} + 牌型 ${sub('牌型')}${p.mf ? ` + 多響 ${p.mf}` : ''} = ${p.fan} 番<br>$${c.x} + ${p.fan} × $${c.y} = <b>$${p.amt}</b></p>`).join('')}</div></div>`;
   }
   if (o.type === 'flow') h += `<p class="ln">冇人食糊，拉莊條數照舊留低。</p>`;
   if (o.bonus) h += `<p class="ln">擲骰獎罰：莊家 ${nm(o.dealer)} ${o.bonus > 0 ? '圍骰，收' : '1-2-3，付'}每家 <b>$${c.x}</b>（已即時找清）</p>`;
@@ -329,7 +330,7 @@ function adOpen(w) {
   const o = G.m.out, x = o.wins.find(y => y.w === w); ad = { w: x, o, v: {}, was: {}, orig: {} };
   for (const f of x.list) { ad.v[f.n] = ad.was[f.n] = f.off ? 0 : f.f; ad.orig[f.n] = f.was ?? ad.was[f.n]; }
   if (!('其他調整' in ad.v)) ad.v.其他調整 = ad.was.其他調整 = ad.orig.其他調整 = 0;
-  ov(`<h2>調整 ${nm(w)} 今鋪番數</h2><p class="only"><b>只係改今鋪。</b>下一鋪會照返原本規則計，番數表唔會變。想以後都改，請喺開局前嘅「番數設定」度改。</p><div class="cols"><div><div id="al"></div><div class="bar"><select id="as" aria-label="加番種"></select></div><p class="lock">莊番${x.pays.some(p => p.mf) ? '、多響加番' : ''}同拉莊唔可以改，會跟規則自動重新計。</p></div><div id="ax" aria-live="polite"></div></div>`, `<button class="q" data-a="aclose">取消</button>${x.manual ? '<button class="q" data-a="areset">還原系統計法</button>' : ''}<button class="r" data-a="aok"></button>`, 'adj');
+  ov(`<h2>調整 ${nm(w)} 今鋪番數</h2><p class="only"><b>只係改今鋪。</b>下一鋪會照返原本規則計，番數表唔會變。想以後都改，請喺開局前嘅「番數設定」度改。</p><div class="cols"><div><div id="al"></div><div class="bar"><select id="as" aria-label="加番種"></select></div><p class="lock">莊番${x.pays.some(p => p.mf) ? '、多響加番' : ''}同拉莊唔可以改，會跟規則自動重新計。</p></div><div id="ax" aria-live="polite"></div></div>${INTRO.wishCard}`, `<button class="q" data-a="aclose">取消</button>${x.manual ? '<button class="q" data-a="areset">還原系統計法</button>' : ''}<button class="r" data-a="aok"></button>`, 'adj');
   adList();
 }
 function adList() {
@@ -448,6 +449,9 @@ $('#howt').innerHTML = INTRO.HOW;
 $('#chow').onclick = $('#lhow').onclick = () => page('howv');
 $('#exb').onclick = () => { $('#ext').innerHTML = INTRO.exText(MJ.DICE, die); page('exv'); };
 $('#enter').onclick = () => page('lobby');
+/* 願望井：蓋喺牌局或者支持頁上面，返回就照舊 */
+const wish = () => { INTRO.wish($('#wisht'), store); $('#wishv').hidden = false; $('#wishv').scrollTop = 0; };
+$('#wback').onclick = () => { document.activeElement?.blur?.(); $('#wishv').hidden = true; }; $('#wsend').onclick = () => INTRO.wishSend($('#wisht')); $('#swish').onclick = wish;
 $('#csup').onclick = $('#lsup').onclick = () => { INTRO.support($('#supt'), $('#pay')); page('supv'); };
 mus(); if (Date.now() - reopen < 90000) { vopen(); vmsg('用得咪喇，再撳一次開始錄'); } else if (!window.MJ_NOCOVER) { $('#lobby').hidden = true; $('#cover').hidden = false; }
 lobby(); if (!window.FB) sync(); else {

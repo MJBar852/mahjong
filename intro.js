@@ -24,5 +24,23 @@ const INTRO = (() => {
     box.onclick = e => { const m = e.target.dataset.m; if (m) { amt = +m; box.querySelector('#oam').value = ''; upd(); } };
     box.oninput = e => { const v = Math.round(+e.target.value); if (v > 0 && v < 10000) { amt = v; upd(); } }; upd();
   }
-  return { HOW, exText, support, DONATE };
+  /* 麻雀功能願望井。暫時係樣板：未接駁收件同收款，所以一定要講明未送出、未收款 */
+  const wishCard = `<div class="card wish"><h3>麻雀功能願望井</h3><p>想要一啲而家未有嘅計番或者玩法？話畀我們知！</p><button data-a="wish">撳入嚟許願</button></div>`;
+  const well = `<svg viewBox="0 0 240 190" role="img" aria-label="一口井，麻雀牌同金幣跌緊落去"><path d="M62 118V52M178 118V52" stroke="#8a5a2b" stroke-width="9"/><path d="M40 60 120 14l80 46z" fill="#c9302c"/><path d="M40 60h160" stroke="#8e1d18" stroke-width="7"/><g transform="rotate(-14 100 88)"><rect x="86" y="68" width="28" height="38" rx="5" fill="#fbf7ea" stroke="#d9a13a" stroke-width="2.5"/><text x="100" y="96" text-anchor="middle" font-size="22" font-weight="900" fill="#c9302c">中</text></g><g transform="rotate(16 142 92)"><rect x="129" y="75" width="26" height="35" rx="5" fill="#fbf7ea" stroke="#d9a13a" stroke-width="2.5"/><text x="142" y="101" text-anchor="middle" font-size="20" font-weight="900" fill="#17733a">發</text></g><circle cx="121" cy="66" r="8" fill="#ffd75e" stroke="#a97c10" stroke-width="2"/><ellipse cx="120" cy="122" rx="74" ry="16" fill="#02120d"/><path d="M46 122c0 9 33 16 74 16s74-7 74-16v42c0 9-33 17-74 17s-74-8-74-17z" fill="#7d8f88"/><path d="M46 143c10 8 40 12 74 12s64-4 74-12M82 136v17M120 138v17M158 136v17M64 150v18M101 155v24M139 155v24M176 150v18" stroke="#4d5d57" stroke-width="3" fill="none"/></svg>`;
+  let tip = 0;
+  function wish(box, store) {
+    box.innerHTML = `<div class="wh">${well}<div><h1>麻雀功能願望井</h1><p><b>你希望我們開發一些現在未有的計番或者玩法？</b></p><p>快啲支持我們！告訴我們你們想開發什麼計番花式或者玩法，並隨心打賞我們，我們必當盡力滿足你的要求！</p></div></div>
+<label for="wtx"><h2>你嘅願望</h2></label><textarea id="wtx" rows="4" maxlength="500" placeholder="例如：想加「十三不搭」，計 20 番"></textarea><div class="bar"><button class="q" data-w="copy">複製願望</button><span id="wn"></span></div>
+<h2>隨心打賞</h2><div class="am">${[0, ...DONATE.amounts].map(a => `<button data-m="${a}">${a ? '$' + a : '下次先'}</button>`).join('')}</div><p class="only"><b>打賞功能準備緊，暫時未收款。</b>而家揀金額只係試睇，唔會扣錢。</p>
+<div class="fine"><b>許願之前請留意</b><ul><li>我們會盡力，但並不保證一定按你嘅要求去做，亦唔保證幾時完成。</li><li>會考慮大家嘅口味、玩法合唔合理同實際操作性，可能會修改、合併或者唔採用。</li><li>打賞純屬自願支持，唔係購買或者訂製功能，金額多少唔會影響採用與否。</li><li>採用咗嘅功能會開放畀所有玩家。</li><li>請唔好喺願望入面寫電話、地址等個人資料。</li></ul></div><p id="wmsg" role="status"></p>`;
+    const t = box.querySelector('#wtx'), say = m => { box.querySelector('#wmsg').textContent = m; }, upd = () => { box.querySelector('#wn').textContent = `${t.value.length}／500`; box.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === tip)); };
+    t.value = store.get('wish', ''); upd(); t.oninput = () => { store.set('wish', t.value || null); upd(); say(''); };
+    box.onclick = async e => {
+      const b = e.target.closest('button'); if (!b) return; if (b.dataset.m) { tip = +b.dataset.m; return upd(); }
+      if (!t.value.trim()) { say('請先寫低你嘅願望'); return t.focus(); }
+      try { await navigator.clipboard.writeText('麻雀功能願望：' + t.value.trim()); say('已複製，可以貼去 WhatsApp 傳畀開發者'); } catch { t.select(); say('複製唔到，請長按上面文字自己複製'); }
+    };
+  }
+  function wishSend(box) { const t = box.querySelector('#wtx'), m = box.querySelector('#wmsg'); if (!t.value.trim()) { m.textContent = '請先寫低你嘅願望'; t.focus(); return; } m.textContent = '送出功能準備緊，願望仲未送出，亦冇收款。你寫嘅字已經留喺呢部機，可以先撳「複製願望」傳畀開發者。'; m.scrollIntoView({ block: 'center' }); }
+  return { HOW, exText, support, DONATE, wish, wishSend, wishCard };
 })();
