@@ -159,7 +159,7 @@ function panel(p) {
   const fl = S.fl[p].length ? `<span class="fl"><em>花</em>${S.fl[p].map(u => T(kind(u))).join('')}</span>` : '';
   const up = !me && (G.reveal || G.cfg.peek) ? `<div class="up">${S.hand[p].map(u => T(kind(u))).join('')}</div>` : '';
   const st = ph === 'ex' && S.ex ? (S.pool ? (S.ex.pick === p ? '<span class="bd d">揀緊牌</span>' : '') : `<span class="bd${S.ex.done[p] ? '' : ' d'}">${S.ex.done[p] ? S.ex.sys?.[p] ? '系統代選棄牌' : '已棄牌' : '揀緊棄牌'}</span>`) : '';
-  return `<div class="hd"><span class="bd">${WIND[m.seat(p)]}</span>${p === M.dealer ? `<span class="bd z">莊${M.n ? '連' + M.n : ''}</span>` : ''}<b>${nm(p)}</b>${S.ting[p] ? '<span class="bd d">叮</span>' : ''}${st}<i>${me ? '' : S.hand[p].length + ' 張　'}<span class="${M.cash[p] + owe < 0 ? 'neg' : 'pos'}">${$m(M.cash[p] + owe)}</span></i></div>${ml || fl ? `<div class="ml">${ml}${fl}</div>` : ''}<div class="rv">${S.disc[p].map((u, i) => T(kind(u), S.last && S.last.u === u ? 'last' : '')).join('')}</div>${up}`;
+  return `<div class="hd"><span class="bd">${WIND[m.seat(p)]}</span>${p === M.dealer ? `<span class="bd z">莊${M.n ? '連' + M.n : ''}</span>` : ''}${p === ((M.dealer - M.rot) % 4 + 4) % 4 ? '<span class="bd st" title="第一鋪做莊嘅位，莊轉返到呢度就入下一圈">起風</span>' : ''}<b>${nm(p)}</b>${S.ting[p] ? '<span class="bd d">叮</span>' : ''}${st}<i>${me ? '' : S.hand[p].length + ' 張　'}<span class="${M.cash[p] + owe < 0 ? 'neg' : 'pos'}">${$m(M.cash[p] + owe)}</span></i></div>${ml || fl ? `<div class="ml">${ml}${fl}</div>` : ''}<div class="rv">${S.disc[p].map((u, i) => T(kind(u), S.last && S.last.u === u ? 'last' : '')).join('')}</div>${up}`;
 }
 function draw() {
   if (!G) return; const { m } = G, S = m.S, M = m.M; if (!S) return;
