@@ -508,7 +508,7 @@ class Match {
       out.wins.push({ w, ...sc, pays, hand: S.hand[w].slice(), melds: S.melds[w], fl: S.fl[w].slice() });
     }
     if (W.length) {
-      for (let a = 0; a < 4; a++) if (!W.includes(a)) for (let l = 0; l < 4; l++) this.payOff(a, l, pay[l][a] ? .5 : 1, out.moves, pay[l][a] ? '食返拉莊者，減半' : '拉莊者斷氣，找清');
+      for (let a = 0; a < 4; a++) if (!W.includes(a)) for (let l = 0; l < 4; l++) this.payOff(a, l, pay[l][a] ? .5 : 1, out.moves, pay[l][a] ? '食返拉莊者，減半' : '拉莊被中斷，找清');
       for (const w of W) for (let l = 0; l < 4; l++) {
         const old = M.debt[w][l];
         if (pay[w][l]) { const up = Math.round(old * 1.5); if (old) M.pull[w][l]++; M.debt[w][l] = up + pay[w][l]; out.pulls.push({ w, l, old, up, add: pay[w][l], now: M.debt[w][l], times: M.pull[w][l] }); }
