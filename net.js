@@ -105,7 +105,7 @@ const NET = U => {
     $('#rps').querySelectorAll('.row').forEach((e, k) => { const m = TALK.of(k); if (e.dataset.mic !== m) e.dataset.mic = m; });
     const h = $('#rtalk'); if (h.hidden === TALK.ok) h.hidden = !TALK.ok;
   }
-  const mic = async () => { const t = await TALK.toggle(); talkUI(); if (t) U.G ? U.toast(t, 2000) : $('#rtn').textContent = t; };
+  const mic = async () => { let t = await TALK.toggle(), ms = 2000; talkUI(); if (TALK.live && U.G && !store.get('tip', 0)) { store.set('tip', 1); t = '<small>溫馨提示</small>只與熟人傾談，慎保私隱，以禮相待'; ms = 3500; } if (t) U.G ? U.toast(t, ms) : $('#rtn').textContent = t; };
   const gotV = s => { if (+s.key !== R.i) try { VOICE.clips['s' + s.key] = JSON.parse(s.val()); } catch {} };
   function here() { if (!R || R.left) return; const o = room(`p/${R.i}/on`); o.onDisconnect().set(false).catch(() => {}); o.set(!(R.host && document.hidden)).catch(() => {}); }
   function gone(t) { if (!R) return; stop(); R.offs.forEach(f => f()); R = null; store.set('room', null); history.replaceState(null, '', location.pathname); document.body.classList.remove('inroom'); $('#start').textContent = '開始打牌'; U.page('onl'); acct(); say(t || ''); }
