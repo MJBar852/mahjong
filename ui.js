@@ -396,7 +396,7 @@ const EV = {
     layer.innerHTML = `<div class="mid" id="seat" style="top:14%"><h2>隨機執位</h2><div class="seats">${o.map((p, i) => `<div style="animation-delay:${i * .45}s">${T(27 + i)}<b>${nm(p)}</b><br>${i ? POS[p] || '你' : '<span class="bd z">莊家</span>'}</div>`).join('')}</div></div>`; snd('dice'); await sleep(3400); if (G) layer.innerHTML = '';
   },
   async show(o) {
-    G.reveal = true; draw(); if (o.type === 'flow') await toast('流局', 1300); else { o.wins.forEach(w => bubble(w.w, o.type === 'self' ? '自摸！' : o.type === 'flower' ? '八隻花！' : '食糊！')); snd('win'); o.wins.forEach((w, i) => setTimeout(() => voice(w.w, o.type === 'self' ? '自摸' : '食糊'), 250 + i * 750)); await sleep(1700 + (o.wins.length - 1) * 600); await CHEERS.play(layer, audio(), FAST, !!G?.net); }
+    G.reveal = true; draw(); if (o.type === 'flow') await toast('流局', 1300); else { o.wins.forEach(w => bubble(w.w, o.type === 'self' ? '自摸！' : o.type === 'flower' ? '八隻花！' : '食糊！')); snd('win'); o.wins.forEach((w, i) => setTimeout(() => voice(w.w, o.type === 'self' ? '自摸' : '食糊'), 250 + i * 750)); await sleep(1700 + (o.wins.length - 1) * 600); await CHEERS.play(layer, audio(), FAST, !!G?.net, o.wins.some(w => w.total > 30)); }
   },
   async end(o) {
     await EV.show(o); if (!G) return; G.give = []; endView(o); await new Promise(r => { G.end = r; }); $('#end')?.remove(); return { surrender: G.give };

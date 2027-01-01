@@ -9,7 +9,42 @@ const CHEERS = (() => {
 <svg class="cap" viewBox="0 0 44 20" aria-hidden="true"><path d="M5 4q17-6 34 0l4 12-4 3-4-3-4 3-4-3-5 3-5-3-4 3-4-3-4 3-4-3z" fill="#ffd75e" stroke="#a97c10"/></svg>
 <div class="foam">${Array.from({ length: 14 }, (_, k) => `<i style="--x:${((k * 37) % 100 - 50) / 10};--y:${4 + (k * 53) % 9};--z:${1 + (k * 29) % 18 / 10};--k:${k % 7}"></i>`).join('')}</div>`;
 
-  function sound(ac) {
+  /* 超過 30 番：碰樽之後再放四個煙花。位置全部用時間直接計，慢機都唔會拖長。
+     at 起飛秒數、x y 爆開位置（佔畫面幾多）、r 大細、n 粒數、c 顏色由外到內、k 款式 */
+  const RISE = .95, LIFE = 2.5, MS30 = 10300, GOLD = '#ffd766', SILVER = '#eef4ff', MID = '#2f7bff', LIGHT = '#8fd0ff';
+  const SHOW = [{ at: 4.75, x: .22, y: .36, r: .46, n: 210, c: [GOLD, '#fff3c4', GOLD], k: 'ball' }, { at: 5.5, x: .77, y: .31, r: .47, n: 220, c: [MID, LIGHT, SILVER], k: 'ball' }, { at: 6.25, x: .36, y: .27, r: .44, n: 180, c: [LIGHT, GOLD, SILVER], k: 'ring' }, { at: 7, x: .59, y: .34, r: .56, n: 230, c: [SILVER, LIGHT, GOLD], k: 'willow' }];
+  function fireworks(cv, still) {
+    const g = cv.getContext('2d'), W = cv.clientWidth, H = cv.clientHeight, D = Math.min(devicePixelRatio || 1, 2), Z = Math.min(W, H), ground = H * .97; if (!g || !W) return () => {};
+    cv.width = W * D; cv.height = H * D; g.scale(D, D); g.lineCap = 'round';
+    const B = SHOW.map(s => ({ ...s, X: s.x * W, Y: s.y * H, R: s.r * Z, P: Array.from({ length: s.n }, (_, i) => {
+      const L = i % s.c.length, a = i * 2.39996 + Math.random() * .12, u = s.k === 'ring' && !L ? 1 : Math.sqrt(1 - ((i + .5) / s.n * 2 - 1) ** 2) * .55 + .45 * Math.random() ** .4, v = (s.k === 'ring' && !L ? 1 : [1, .72, .42][L] * u), q = s.k === 'ring' && !L ? .42 : 1;
+      const x = Math.cos(a) * v, y = Math.sin(a) * v * q; return { L, x: q < 1 ? x * .94 + y * .34 : x, y: q < 1 ? y * .94 - x * .34 : y, f: i % 3, e: .8 + Math.random() * .2 }; }) }));
+    const glow = (x, y, r, c, a) => { if (a <= 0) return; const d = g.createRadialGradient(x, y, 0, x, y, r); d.addColorStop(0, c); d.addColorStop(1, c + '00'); g.globalAlpha = a; g.fillStyle = d; g.fillRect(x - r, y - r, r * 2, r * 2); };
+    const draw = T => {
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
+      for (const b of B) {
+        const t = still ? RISE + .75 : T - b.at; if (t < 0 || t > RISE + LIFE) continue;
+        if (t < RISE || still) { // 由地面標上去：地面一下火花，跟住拖住條尾
+          const pos = s => { const q = 1 - (1 - Math.max(0, Math.min(1, s / RISE))) ** 2; return [b.X + (1 - q) * (W / 2 - b.X) * .22 + Math.sin(s * 22) * Z * .003, ground + (b.Y - ground) * q]; };
+          const m = still ? RISE : t; glow(...pos(0), Z * .16, GOLD, still ? .4 : Math.max(0, 1 - t / .45));
+          if (!still && t < .4) { g.strokeStyle = GOLD; g.lineWidth = Z * .004; g.globalAlpha = 1 - t / .4; g.beginPath(); const [x0] = pos(0); for (let i = 0; i < 12; i++) { const a = Math.PI * (1.08 + i * .076), r = Z * .15 * (t / .4) * (.6 + i * 7 % 5 / 8); g.moveTo(x0 + Math.cos(a) * r * .6, ground + Math.sin(a) * r * .6); g.lineTo(x0 + Math.cos(a) * r, ground + Math.sin(a) * r); } g.stroke(); }
+          for (let i = 0; i < 9; i++) { const [x1, y1] = pos(m - i * .03), [x2, y2] = pos(m - (i + 1) * .03); g.strokeStyle = i < 2 ? '#fff' : GOLD; g.globalAlpha = (1 - i / 9) * (still ? .35 : .95); g.lineWidth = Z * .0095 * (1 - i / 11); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
+          if (!still) { glow(...pos(t), Z * .05, SILVER, .9); continue; }
+        }
+        const s = t - RISE, K = b.k === 'willow' ? 2.1 : 2.3, G = b.k === 'willow' ? .28 : .09, far = a => (1 - Math.exp(-K * Math.max(0, a))) * b.R, drop = a => G * Z * Math.max(0, a) ** 2 * .5;
+        glow(b.X, b.Y, b.R * 1.5, '#ffffff', .85 * Math.max(0, 1 - s / .22)); glow(b.X, b.Y, b.R * 1.9, b.c[0], .2 * Math.max(0, 1 - s / 1.5)); glow(b.X, ground, b.R * 1.5, b.c[0], .3 * Math.max(0, 1 - s / 1.2)); // 一下閃光，映落地面
+        const fade = s < LIFE * .45 ? 1 : Math.max(0, 1 - (s - LIFE * .45) / (LIFE * .55)) ** 1.3, tail = b.k === 'willow' ? .09 : .1, N = 6;
+        b.c.forEach((c, L) => { for (let f = 0; f < 3; f++) {
+          const tw = s > 1 ? .45 + .55 * Math.abs(Math.sin(s * 15 + f * 2.1 + L)) : 1, P = b.P.filter(p => p.L === L && p.f === f);
+          for (let i = N - 1; i >= 0; i--) { const a1 = s - i * tail, a2 = a1 - tail; if (a1 <= 0) continue; g.beginPath(); for (const p of P) { const r1 = far(a1 * p.e), r2 = far(a2 * p.e); g.moveTo(b.X + p.x * r1, b.Y + p.y * r1 + drop(a1)); g.lineTo(b.X + p.x * r2, b.Y + p.y * r2 + drop(Math.max(0, a2))); } g.strokeStyle = c; g.globalAlpha = fade * tw * (1 - i / N) * .9; g.lineWidth = Z * .0052 * (1 - i / N * .6); g.stroke(); }
+          g.beginPath(); for (const p of P) { const r = far(s * p.e), x = b.X + p.x * r, y = b.Y + p.y * r + drop(s); g.moveTo(x, y); g.lineTo(x + .01, y); } g.globalAlpha = fade * tw * .28; g.strokeStyle = c; g.lineWidth = Z * .022; g.stroke(); g.globalAlpha = fade * tw; g.strokeStyle = s < .5 ? '#fff' : c; g.lineWidth = Z * .0085; g.stroke();
+        } });
+      }
+    };
+    let id = 0; const t0 = performance.now(), loop = () => { draw((performance.now() - t0) / 1000); id = requestAnimationFrame(loop); }; still ? draw(0) : loop(); return () => cancelAnimationFrame(id);
+  }
+
+  function sound(ac, big) {
     const out = ac.createGain(), t0 = ac.currentTime + .03; out.gain.value = .75;
     const lim = ac.createDynamicsCompressor(); out.connect(lim).connect(ac.destination);
     const nb = ac.createBuffer(1, ac.sampleRate * 2.6, ac.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
@@ -29,20 +64,25 @@ const CHEERS = (() => {
     const c = t0 + HIT2 + .3, bus = ac.createGain(); bus.gain.value = 4; for (const [f, q, v] of [[640, 5, 1], [1250, 7, .7], [2600, 8, .35]]) { const b = ac.createBiquadFilter(); b.type = 'bandpass'; b.frequency.setValueAtTime(f * .75, c); b.frequency.linearRampToValueAtTime(f, c + .35); b.Q.value = q; const g = ac.createGain(); g.gain.value = v; bus.connect(b).connect(g).connect(out); }
     for (let i = 0; i < 11; i++) { const t = c + i * .023, f = 150 + i * 27, o = osc('sawtooth', f, t, 1.9, f * .8); o.frequency.cancelScheduledValues(t); o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.45, t + .35); o.frequency.linearRampToValueAtTime(f * 1.05, t + 1.9); o.connect(env(t, .15, .13, 1.7)).connect(bus); }
     noise(c, 1.8, 'bandpass', 1500, .6, .22, .25); for (let i = 0; i < 22; i++) noise(c + .2 + i * .085 + Math.random() * .04, .035, 'bandpass', 1300 + Math.random() * 900, 1.2, .4, .002);
+    if (big) for (const s of SHOW) { // 煙花：嘶一聲升空，砰一聲爆開，跟住劈劈啪啪
+      const t = t0 + s.at, b = t + RISE, v = s.k === 'willow' ? 1 : .75; osc('sine', 500, t, RISE, 2100).connect(env(t, .25, .045, RISE - .25)).connect(out); noise(t, RISE - .3, 'bandpass', 2400, .7, .09, .25);
+      osc('sine', 130, b, .7, 34).connect(env(b, .004, .8 * v, .65)).connect(out); noise(b, .55, 'lowpass', 420, .6, .9 * v, .004); noise(b, .12, 'highpass', 1800, .5, .2 * v, .002);
+      for (let i = 0; i < 16; i++) noise(b + .45 + Math.random() * 1.3, .025, 'bandpass', 3000 + Math.random() * 3500, 1.5, .16 * v, .001);
+    }
     return () => { try { out.gain.setTargetAtTime(0, ac.currentTime, .05); setTimeout(() => lim.disconnect(), 400); } catch {} };
   }
 
   /* 播一次；撳一下就跳過；must 就一定要播完。host 係放動畫嘅元素，ac 冇畀就靜音 */
-  function play(host, ac, fast = 1, must = false) {
+  function play(host, ac, fast = 1, must = false, big = false) {
     return new Promise(done => {
-      const e = document.createElement('div'); e.className = 'cheers'; e.setAttribute('role', 'img'); e.setAttribute('aria-label', '食糊慶祝，兩支啤酒碰樽');
-      e.innerHTML = `<div class="btl" style="--s:-1">${bottle(0)}</div><div class="btl" style="--s:1">${bottle(1)}</div><b class="hit" style="--t:${HIT1}s"></b><b class="hit" style="--t:${HIT2}s"></b><div class="yay">Cheers！</div>${Array.from({ length: 80 }, () => { const r = Math.random; return `<i class="cf" style="left:${r() * 100}%;background:${COL[r() * 5 | 0]};--d:${(POP + .2 + r() * 1.5).toFixed(2)}s;--l:${(1.5 + r() * .9).toFixed(2)}s;--x:${(r() * 16 - 8).toFixed(1)};--r:${(r() * 1400 - 700) | 0}deg;--a:${(.6 + r()).toFixed(2)}"></i>`; }).join('')}${must ? '' : '<small>撳一下跳過</small>'}`;
-      host.append(e); MUSIC.duck(true); let off, over = false; if (ac) try { off = sound(ac); } catch {}
+      const e = document.createElement('div'); e.className = 'cheers'; e.setAttribute('role', 'img'); e.setAttribute('aria-label', '食糊慶祝，兩支啤酒碰樽' + (big ? '，跟住放煙花' : ''));
+      e.innerHTML = `<div class="btl" style="--s:-1">${bottle(0)}</div><div class="btl" style="--s:1">${bottle(1)}</div><b class="hit" style="--t:${HIT1}s"></b><b class="hit" style="--t:${HIT2}s"></b><div class="yay">Cheers！</div>${Array.from({ length: 80 }, () => { const r = Math.random; return `<i class="cf" style="left:${r() * 100}%;background:${COL[r() * 5 | 0]};--d:${(POP + .2 + r() * 1.5).toFixed(2)}s;--l:${(1.5 + r() * .9).toFixed(2)}s;--x:${(r() * 16 - 8).toFixed(1)};--r:${(r() * 1400 - 700) | 0}deg;--a:${(.6 + r()).toFixed(2)}"></i>`; }).join('')}${big ? '<canvas class="fw"></canvas>' : ''}${must ? '' : '<small>撳一下跳過</small>'}`;
+      host.append(e); MUSIC.duck(true); let off, over = false, halt; if (ac) try { off = sound(ac, big); } catch {}
       const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-      const end = skip => { if (over) return; over = true; clearTimeout(tm); if (skip) off?.(); e.remove(); MUSIC.duck(false); done(); }, tm = setTimeout(end, MS / fast);
-      if (still) e.classList.add('still');
+      const end = skip => { if (over) return; over = true; clearTimeout(tm); halt?.(); if (skip) off?.(); e.remove(); MUSIC.duck(false); done(); }, tm = setTimeout(end, (big ? MS30 : MS) / fast);
+      if (still) e.classList.add('still'); if (big) { e.classList.add('big'); try { halt = fireworks(e.querySelector('.fw'), still); } catch {} }
       e.addEventListener('click', ev => { ev.stopPropagation(); if (!must) end(true); });
     });
   }
-  return { play, sound, MS };
+  return { play, sound, MS, MS30 };
 })();
