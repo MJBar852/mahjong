@@ -22,7 +22,7 @@ const $m = n => (n < 0 ? '−$' : '$') + Math.abs(n);
 const T = (k, cls = '', at = '') => k == null ? `<span class="t bk ${cls}" ${at}></span>` : `<span class="t ${cls}" ${at} title="${kname(k)}"><svg aria-label="${kname(k)}"><use href="#k${k}"/></svg></span>`;
 
 /* ---------- 開房 ---------- */
-const base = { name: '你', x: 10, y: 2, rounds: 1, flowPass: false, multi: true, sec: 15, debug: true, peek: false, preset: '', fan: defFan(), mute: false, sex: '', ex: 'dice', music: true };
+const base = { name: '你', x: 10, y: 2, rounds: 1, flowPass: false, multi: true, sec: 15, preset: '', fan: defFan(), mute: false, sex: '', ex: 'dice', music: true };
 let cfg = { ...base, ...store.get('cfg', {}) }; cfg.fan = { ...defFan(), ...cfg.fan };
 let presets = store.get('presets', {}), ids = store.get('ids', {}); // 番數表：名 → 番數；名 → 雲端文件
 if (cfg.preset && !presets[cfg.preset]) cfg.preset = '';
@@ -50,13 +50,13 @@ async function sync2(db, id, owner, text) {
     store.set('presets', presets); store.set('ids', ids); pick(cfg.preset); VOICE.sync(db, id, owner).then(() => { lobby(); if (!$('#voicev').hidden && !VOICE.rec) vdraw(); }); cloud(text); lobby();
 }
 $('#fan').innerHTML = $('#cfan').innerHTML = [4, 13, 31, 18, 27].map((k, i) => T(k, '', `style="--d:${i - 2};--i:${i}"`)).join('');
-$('#chips').innerHTML = [[5, 1], [10, 2], [20, 5], [50, 10], [100, 20]].map(([a, b]) => `<button class="q" data-c="${a},${b}">${a}／${b}</button>`).join('');
+$('#chips').innerHTML = [[5, 1], [10, 2], [20, 5], [50, 10]].map(([a, b]) => `<button class="q" data-c="${a},${b}">${a}／${b}</button>`).join('');
 function lobby() {
   $('#name').value = cfg.name; $('#x').value = cfg.x; $('#y').value = cfg.y; eg();
   document.querySelectorAll('.seg').forEach(s => s.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === JSON.stringify(cfg[s.dataset.k]))));
   $('#preset').innerHTML = `<option value="">原廠預設</option>` + Object.keys(presets).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join(''); $('#preset').value = cfg.preset;
   { const n = Object.keys(VOICE.clips.me).length; $('#vst').textContent = n ? `已錄 ${n}／${VOICE.WORDS.length} 個字，打牌用你把聲` : '未錄，會用遊戲預設錄音'; $('#vopen').textContent = n ? '試聽／重錄' : '錄自己把聲'; }
-  $('#exs').textContent = { off: '擲骰只係開牌，補完花直接開打', dice: '擲中 14 種彩骰組合先換，每鋪約 25% 機會', all: '每鋪都換，紅骰決定張數' }[cfg.ex]; $('#dbg').hidden = cfg.ex !== 'dice';
+  $('#exs').textContent = { off: '擲骰只係開牌，補完花直接開打', dice: '擲中 14 種彩骰組合先換，每鋪約 25% 機會', all: '每鋪都換，紅骰決定張數' }[cfg.ex];
   $('#resume').hidden = !store.get('match');
 }
 /* 番數設定頁：改草稿，撳儲存先生效 */
@@ -157,7 +157,7 @@ function panel(p) {
   const name = { c: '上', p: '碰', k: '槓', a: '暗槓' };
   const ml = S.melds[p].map(x => `<span><em>${name[x.t]}</em>${x.u.map((u, i) => T(x.t === 'a' && !me && !G.reveal && i < 3 ? null : kind(u), u === x.got ? 'got' : '')).join('')}</span>`).join('');
   const fl = S.fl[p].length ? `<span class="fl"><em>花</em>${S.fl[p].map(u => T(kind(u))).join('')}</span>` : '';
-  const up = !me && (G.reveal || G.cfg.peek) ? `<div class="up">${S.hand[p].map(u => T(kind(u))).join('')}</div>` : '';
+  const up = !me && (G.reveal) ? `<div class="up">${S.hand[p].map(u => T(kind(u))).join('')}</div>` : '';
   const st = ph === 'ex' && S.ex ? (S.pool ? (S.ex.pick === p ? '<span class="bd d">揀緊牌</span>' : '') : `<span class="bd${S.ex.done[p] ? '' : ' d'}">${S.ex.done[p] ? S.ex.sys?.[p] ? '系統代選棄牌' : '已棄牌' : '揀緊棄牌'}</span>`) : '';
   return `<div class="hd"><span class="bd">${WIND[m.seat(p)]}</span>${p === M.dealer ? `<span class="bd z">莊${M.n ? '連' + M.n : ''}</span>` : ''}${p === ((M.dealer - M.rot) % 4 + 4) % 4 ? '<span class="bd st" title="第一鋪做莊嘅位，莊轉返到呢度就入下一圈">起風</span>' : ''}<b>${nm(p)}</b>${S.ting[p] ? '<span class="bd d">叮</span>' : ''}${st}<i>${me ? '' : S.hand[p].length + ' 張　'}<span class="${M.cash[p] + owe < 0 ? 'neg' : 'pos'}">${$m(M.cash[p] + owe)}</span></i></div>${ml || fl ? `<div class="ml">${ml}${fl}</div>` : ''}<div class="rv">${S.disc[p].map((u, i) => T(kind(u), S.last && S.last.u === u ? 'last' : '')).join('')}</div>${up}`;
 }
@@ -293,7 +293,7 @@ stage.addEventListener('click', e => {
 /* 選單同紀錄 */
 const ov = (body, foot, id = '') => { layer.insertAdjacentHTML('beforeend', `<div class="ov" ${id && `id="${id}"`}><div>${body}</div><footer>${foot}</footer></div>`); };
 const close = '<button data-a="close">返回牌局</button>';
-function menu() { const c = G.cfg; ov(`<h2>選單</h2><p>$${c.x} 一底，$${c.y} 一番；打 ${G.m.total} 圈；${{ off: '唔換牌', all: '鋪鋪換牌' }[c.ex] || '彩骰換牌'}；流局${c.flowPass ? '過莊' : '唔過莊'}；${c.multi ? '容許' : '不容許'}一炮多響；番數表：${esc(c.preset || '原廠預設')}${c.debug && (c.ex || 'dice') === 'dice' ? '；Debug 彩骰已開' : ''}</p><p>設定已鎖定，打完先可以改。${!G.net ? '睇選單時會暫停倒數。離開後可以由呢鋪開頭繼續。' : net.H ? '倒數唔會停。你部手機負責派牌，離開咗全枱會停住等你返嚟。撳「結束比賽」就即刻完場：未打完嗰鋪唔計，拉莊數全部找清。' : '倒數唔會停。離開咗會由電腦代打，用返同一條連結就可以返嚟。'}</p>`, `<button data-a="log">每鋪計錢紀錄</button><button data-a="fans">番數表</button><button data-a="mus">${musT()}</button><button data-a="mute">${cfg.mute ? '開聲' : '靜音'}</button><button class="q" data-a="quit">離開牌局</button>${net?.H ? '<button class="q" data-a="kill">結束比賽，計數</button>' : ''}${close}`); }
+function menu() { const c = G.cfg; ov(`<h2>選單</h2><p>$${c.x} 一底，$${c.y} 一番；打 ${G.m.total} 圈；${{ off: '唔換牌', all: '鋪鋪換牌' }[c.ex] || '彩骰換牌'}；流局${c.flowPass ? '過莊' : '唔過莊'}；${c.multi ? '容許' : '不容許'}一炮多響；番數表：${esc(c.preset || '原廠預設')}</p><p>設定已鎖定，打完先可以改。${!G.net ? '睇選單時會暫停倒數。離開後可以由呢鋪開頭繼續。' : net.H ? '倒數唔會停。你部手機負責派牌，離開咗全枱會停住等你返嚟。撳「結束比賽」就即刻完場：未打完嗰鋪唔計，拉莊數全部找清。' : '倒數唔會停。離開咗會由電腦代打，用返同一條連結就可以返嚟。'}</p>`, `<button data-a="log">每鋪計錢紀錄</button><button data-a="fans">番數表</button><button data-a="mus">${musT()}</button><button data-a="mute">${cfg.mute ? '開聲' : '靜音'}</button><button class="q" data-a="quit">離開牌局</button>${net?.H ? '<button class="q" data-a="kill">結束比賽，計數</button>' : ''}${close}`); }
 /* 食糊嗰刻嘅牌海，逐隻編號畀人手數 */
 function seaView() {
   const o = G.m.out, S = G.m.S, last = o.type === 'ron' ? o.uid : null, rob = o.rob; let n = 0;
@@ -404,7 +404,7 @@ function overView(host) {
 }
 async function play(saved) {
   if (saved) saved.cfg.fan = { ...defFan(), ...saved.cfg.fan };
-  const c = saved ? saved.cfg : JSON.parse(JSON.stringify(cfg)), ai = ['阿明', '家姐', '陳師傅'].sort(() => Math.random() - .5), g = G = { cfg: c, names: saved ? saved.names : [c.name, ...ai], sel: [], alive: true, give: [] };
+  const c = { ...(saved ? saved.cfg : JSON.parse(JSON.stringify(cfg))), debug: false, peek: false }, ai = ['阿明', '家姐', '陳師傅'].sort(() => Math.random() - .5), g = G = { cfg: c, names: saved ? saved.names : [c.name, ...ai], sel: [], alive: true, give: [] };
   const never = new Promise(() => {});
   const io = { human: p => p === 0, ask: (p, q) => g.alive ? ask(q) : never, save: M => store.set('match', M && { M, cfg: c, names: g.names }), async ev(n, d) { if (!g.alive) return never; const r = await EV[n]?.(d || {}); return g.alive ? r : never; } };
   g.m = new Match(c, io, saved?.M); layer.innerHTML = ''; stage.querySelectorAll('.pn,#inf,#act,#hand').forEach(e => { e.innerHTML = ''; }); $('#lobby').hidden = true; stage.hidden = false; fit();
@@ -425,8 +425,7 @@ async function demo(n) {
   layer.innerHTML = ''; stage.querySelectorAll('.pn,#inf,#act,#hand').forEach(x => { x.innerHTML = ''; }); $('#lobby').hidden = true; stage.hidden = false; fit();
   m.finish({ type: 'ron', winners: n === 3 ? [1, 2, 3] : [1, 2], from: 0, uid }); draw(); endView(m.out); await new Promise(x => { g.end = x; }); quit();
 }
-$('#dm2').onclick = () => demo(2); $('#dm3').onclick = () => demo(3);
-$('#dmw').onclick = () => { if ($('.cheers')) return; CHEERS.play(document.body, audio()); $('.cheers').classList.add('full'); };
+window.__demo = demo; // 淨係自動測試用
 const boom = m => { if ($('#err')) return; document.body.insertAdjacentHTML('beforeend', `<div id="err" style="position:fixed;inset:auto 16px 16px;z-index:99;background:#7a1a13;padding:14px;border-radius:12px">程式出錯，今鋪可以由頭再打。<br><small>${esc(m)}</small><br><button id="re" style="margin-top:8px">重新載入</button></div>`); $('#re').onclick = () => location.reload(); };
 addEventListener('error', e => boom(e.message)); addEventListener('unhandledrejection', e => boom(e.reason?.message || e.reason));
 $('#start').onclick = () => { if (net?.backRoom()) return; if (!cfg.sex) { $('#sex').classList.add('bad'); $('#sex').scrollIntoView({ block: 'center' }); $('#sex').previousElementSibling.querySelector('small').textContent = '請先揀性別，再開始打牌'; return; } play(); }; $('#resume').onclick = () => play(store.get('match'));
