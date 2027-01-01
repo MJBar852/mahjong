@@ -30,14 +30,22 @@ const MUSIC = (() => {
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(VOL[n], t + (n === 'tense' ? .15 : .25)); s.connect(g).connect(bus); s.start(t, .25); cur = { n, s, g };
     } catch {}
   }
+  /* iPhone：側邊靜音掣會熄晒網頁聲，除非當自己係「播緊媒體」。新機用 audioSession，舊機靠一段無聲循環 */
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); let hush, resting = false;
+  const sess = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch {} };
+  function media() {
+    if (resting) return; sess('playback'); if (!IOS) return;
+    try { if (!hush) { const n = 8000, h = [0x46464952, 36 + n, 0x45564157, 0x20746d66, 16, 0x10001, 8000, 8000, 0x80001, 0x61746164, n], v = new DataView(new ArrayBuffer(44)); h.forEach((x, i) => v.setUint32(i * 4, x, true)); hush = new Audio('data:audio/wav;base64,' + btoa(String.fromCharCode(...new Uint8Array(v.buffer)) + '\x80'.repeat(n))); hush.loop = true; hush.setAttribute('playsinline', ''); } if (hush.paused && !document.hidden) hush.play().catch(() => {}); } catch {}
+  }
+  const rest = v => { resting = v; if (v) { try { hush?.pause(); } catch {} sess('auto'); } else media(); }; // 錄音嗰陣要讓返個咪出嚟
   // 瀏覽器規定要玩家掂過畫面先可以出聲
   function open() {
-    try { make(); opened = true; if (ac.state !== 'running') ac.resume()?.then?.(tick, () => {}); } catch { return; }
+    media(); try { make(); opened = true; if (ac.state !== 'running') ac.resume()?.then?.(tick, () => {}); } catch { return; }
     tick();
   }
   function make() { if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)(); bus = ac.createGain(); bus.v = 1; bus.connect(ac.destination); ac.onstatechange = () => { if (ac.state === 'running') opened = true; tick(); }; if (ac.state === 'running') opened = true; }
   try { make(); } catch {}
   for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, open, { capture: true, passive: true });
-  document.addEventListener('visibilitychange', tick); setInterval(tick, 300);
-  return { add, tick, rule(f) { want = f; }, duck(v) { duck = v; tick(); }, get on() { return cur ? cur.n : null; }, get locked() { return !opened || ac?.state !== 'running'; }, get ctx() { return ac; }, buf };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { try { hush?.pause(); } catch {} } else if (hush) media(); tick(); }); setInterval(tick, 300);
+  return { add, tick, open, rest, rule(f) { want = f; }, duck(v) { duck = v; tick(); }, get on() { return cur ? cur.n : null; }, get locked() { return !opened || ac?.state !== 'running'; }, get ctx() { return ac; }, buf };
 })();

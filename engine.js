@@ -521,7 +521,7 @@ class Match {
     if (M.rot >= this.total * 4) { M.over = true; for (let w = 0; w < 4; w++) for (let l = 0; l < 4; l++) this.payOff(w, l, 1, out.moves, '完場清數'); }
     out.over = M.over; out.quits = [0, 1, 2, 3].map(l => [0, 1, 2, 3].filter(w => w !== l && M.debt[w][l] && M.pull[w][l] >= 3)); out.canQuit = out.quits[0]; // 被拉三次或以上可以投降
     out.hands = S.hand.map(h => h.slice());
-    M.log.push({ no: out.handNo, type: res.type, from: res.from, dealer: D, n: out.n, round: out.round, lap: out.lap, pool: out.pool, bonus: out.bonus, wins: out.wins.map(({ w, list, total, pays, manual }) => ({ w, list, total, pays, manual })), pulls: out.pulls, moves: out.moves });
+    M.log.push({ no: out.handNo, type: res.type, from: res.from, uid: res.uid, dealer: D, n: out.n, round: out.round, lap: out.lap, pool: out.pool, bonus: out.bonus, wins: out.wins.map(({ w, list, total, pays, manual, hand, melds, fl }) => ({ w, list, total, pays, manual, hand, melds: melds.map(m => ({ u: m.u.slice() })), fl })), pulls: out.pulls, moves: out.moves });
     return out;
   }
 }

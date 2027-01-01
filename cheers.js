@@ -9,12 +9,14 @@ const CHEERS = (() => {
 <svg class="cap" viewBox="0 0 44 20" aria-hidden="true"><path d="M5 4q17-6 34 0l4 12-4 3-4-3-4 3-4-3-5 3-5-3-4 3-4-3-4 3-4-3z" fill="#ffd75e" stroke="#a97c10"/></svg>
 <div class="foam">${Array.from({ length: 14 }, (_, k) => `<i style="--x:${((k * 37) % 100 - 50) / 10};--y:${4 + (k * 53) % 9};--z:${1 + (k * 29) % 18 / 10};--k:${k % 7}"></i>`).join('')}</div>`;
 
-  /* 超過 30 番：碰樽之後再放四個煙花。位置全部用時間直接計，慢機都唔會拖長。
+  /* 超過 30 番：近鏡碰樽，遠處海面同時放四個煙花，第一、二下碰樽啱啱好同爆開夾正。位置全部用時間直接計，慢機都唔會拖長。
      at 起飛秒數、x y 爆開位置（佔畫面幾多）、r 大細、n 粒數、c 顏色由外到內、k 款式 */
-  const RISE = .95, LIFE = 2.5, MS30 = 10300, GOLD = '#ffd766', SILVER = '#eef4ff', MID = '#2f7bff', LIGHT = '#8fd0ff';
-  const SHOW = [{ at: 4.75, x: .22, y: .36, r: .46, n: 210, c: [GOLD, '#fff3c4', GOLD], k: 'ball' }, { at: 5.5, x: .77, y: .31, r: .47, n: 220, c: [MID, LIGHT, SILVER], k: 'ball' }, { at: 6.25, x: .36, y: .27, r: .44, n: 180, c: [LIGHT, GOLD, SILVER], k: 'ring' }, { at: 7, x: .59, y: .34, r: .56, n: 230, c: [SILVER, LIGHT, GOLD], k: 'willow' }];
+  const RISE = .95, LIFE = 2.5, MS30 = 7500, SEA = .8, GOLD = '#ffd766', SILVER = '#eef4ff', MID = '#2f7bff', LIGHT = '#8fd0ff';
+  const SHOW = [{ at: HIT1 - RISE, x: .15, y: .3, r: .38, n: 210, c: [GOLD, '#fff3c4', GOLD], k: 'ball' }, { at: HIT2 - RISE, x: .85, y: .28, r: .4, n: 220, c: [MID, LIGHT, SILVER], k: 'ball' }, { at: 2.8, x: .2, y: .26, r: .36, n: 180, c: [LIGHT, GOLD, SILVER], k: 'ring' }, { at: 4, x: .53, y: .27, r: .52, n: 230, c: [SILVER, LIGHT, GOLD], k: 'willow' }];
+  // 遠處海港夜景，樓高同窗燈固定，唔使載圖
+  const city = () => { let p = '', l = '', x = 0, i = 0; while (x < 1000) { const w = 16 + (i * 37) % 23, h = 24 + (i * 53) % 46 + (i % 9 === 4 ? 46 : 0), y = 130 - h; p += `M${x} 130V${y}${i % 9 === 4 ? `l${w / 2} -18l${w / 2} 18` : i % 4 === 1 ? `l${w} -8v8` : `h${w}`}V130z`; for (let a = x + 4; a < x + w - 3; a += 5) for (let b = y + 6; b < 126; b += 7) if ((a * 7 + b * 13 + i * 5) % 5 < 2) l += `M${a} ${b}h2v2.4h-2z`; x += w + (i % 3 ? 0 : 3); i++; } return `<svg class="city" viewBox="0 0 1000 130" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="${p}" fill="#050a22"/><path d="${l}" fill="#ffe09a" opacity=".55"/></svg>`; };
   function fireworks(cv, still) {
-    const g = cv.getContext('2d'), W = cv.clientWidth, H = cv.clientHeight, D = Math.min(devicePixelRatio || 1, 2), Z = Math.min(W, H), ground = H * .97; if (!g || !W) return () => {};
+    const g = cv.getContext('2d'), W = cv.clientWidth, H = cv.clientHeight, D = Math.min(devicePixelRatio || 1, 2), Z = Math.min(W, H), ground = H * SEA; if (!g || !W) return () => {};
     cv.width = W * D; cv.height = H * D; g.scale(D, D); g.lineCap = 'round';
     const B = SHOW.map(s => ({ ...s, X: s.x * W, Y: s.y * H, R: s.r * Z, P: Array.from({ length: s.n }, (_, i) => {
       const L = i % s.c.length, a = i * 2.39996 + Math.random() * .12, u = s.k === 'ring' && !L ? 1 : Math.sqrt(1 - ((i + .5) / s.n * 2 - 1) ** 2) * .55 + .45 * Math.random() ** .4, v = (s.k === 'ring' && !L ? 1 : [1, .72, .42][L] * u), q = s.k === 'ring' && !L ? .42 : 1;
@@ -32,7 +34,7 @@ const CHEERS = (() => {
           if (!still) { glow(...pos(t), Z * .05, SILVER, .9); continue; }
         }
         const s = t - RISE, K = b.k === 'willow' ? 2.1 : 2.3, G = b.k === 'willow' ? .28 : .09, far = a => (1 - Math.exp(-K * Math.max(0, a))) * b.R, drop = a => G * Z * Math.max(0, a) ** 2 * .5;
-        glow(b.X, b.Y, b.R * 1.5, '#ffffff', .85 * Math.max(0, 1 - s / .22)); glow(b.X, b.Y, b.R * 1.9, b.c[0], .2 * Math.max(0, 1 - s / 1.5)); glow(b.X, ground, b.R * 1.5, b.c[0], .3 * Math.max(0, 1 - s / 1.2)); // 一下閃光，映落地面
+        glow(b.X, b.Y, b.R * 1.5, '#ffffff', .85 * Math.max(0, 1 - s / .22)); glow(b.X, b.Y, b.R * 1.9, b.c[0], .2 * Math.max(0, 1 - s / 1.5)); g.save(); g.beginPath(); g.rect(0, ground, W, H); g.clip(); g.translate(0, ground); g.scale(1, .45); glow(b.X, 0, b.R * 1.3, b.c[0], .6 * Math.max(0, 1 - s / 1.6)); g.restore(); // 一下閃光，映落海面
         const fade = s < LIFE * .45 ? 1 : Math.max(0, 1 - (s - LIFE * .45) / (LIFE * .55)) ** 1.3, tail = b.k === 'willow' ? .09 : .1, N = 6;
         b.c.forEach((c, L) => { for (let f = 0; f < 3; f++) {
           const tw = s > 1 ? .45 + .55 * Math.abs(Math.sin(s * 15 + f * 2.1 + L)) : 1, P = b.P.filter(p => p.L === L && p.f === f);
@@ -73,10 +75,10 @@ const CHEERS = (() => {
   }
 
   /* 播一次；撳一下就跳過；must 就一定要播完。host 係放動畫嘅元素，ac 冇畀就靜音 */
-  function play(host, ac, fast = 1, must = false, big = false) {
+  function play(host, ac, fast = 1, must = false, big = false, txt = null) {
     return new Promise(done => {
-      const e = document.createElement('div'); e.className = 'cheers'; e.setAttribute('role', 'img'); e.setAttribute('aria-label', '食糊慶祝，兩支啤酒碰樽' + (big ? '，跟住放煙花' : ''));
-      e.innerHTML = `<div class="btl" style="--s:-1">${bottle(0)}</div><div class="btl" style="--s:1">${bottle(1)}</div><b class="hit" style="--t:${HIT1}s"></b><b class="hit" style="--t:${HIT2}s"></b><div class="yay">Cheers！</div>${Array.from({ length: 80 }, () => { const r = Math.random; return `<i class="cf" style="left:${r() * 100}%;background:${COL[r() * 5 | 0]};--d:${(POP + .2 + r() * 1.5).toFixed(2)}s;--l:${(1.5 + r() * .9).toFixed(2)}s;--x:${(r() * 16 - 8).toFixed(1)};--r:${(r() * 1400 - 700) | 0}deg;--a:${(.6 + r()).toFixed(2)}"></i>`; }).join('')}${big ? '<canvas class="fw"></canvas>' : ''}${must ? '' : '<small>撳一下跳過</small>'}`;
+      const e = document.createElement('div'); e.className = 'cheers'; e.setAttribute('role', 'img'); e.setAttribute('aria-label', '食糊慶祝，兩支啤酒碰樽' + (big ? '，遠處放煙花' : ''));
+      e.innerHTML = `${big ? `<canvas class="fw"></canvas>${city()}` : ''}<div class="btl" style="--s:-1">${bottle(0)}</div><div class="btl" style="--s:1">${bottle(1)}</div><b class="hit" style="--t:${HIT1}s"></b><b class="hit" style="--t:${HIT2}s"></b><div class="yay">Cheers！</div>${Array.from({ length: 80 }, () => { const r = Math.random; return `<i class="cf" style="left:${r() * 100}%;background:${COL[r() * 5 | 0]};--d:${(POP + .2 + r() * 1.5).toFixed(2)}s;--l:${(1.5 + r() * .9).toFixed(2)}s;--x:${(r() * 16 - 8).toFixed(1)};--r:${(r() * 1400 - 700) | 0}deg;--a:${(.6 + r()).toFixed(2)}"></i>`; }).join('')}${txt ? `<div class="wtop">${txt.top}</div><div class="wmid${txt.many ? ' many' : ''}">${txt.mid}${txt.sub ? `<small>${txt.sub}</small>` : ''}</div>` : ''}${must ? '' : '<small class="skip">撳一下跳過</small>'}`;
       host.append(e); MUSIC.duck(true); let off, over = false, halt; if (ac) try { off = sound(ac, big); } catch {}
       const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
       const end = skip => { if (over) return; over = true; clearTimeout(tm); halt?.(); if (skip) off?.(); e.remove(); MUSIC.duck(false); done(); }, tm = setTimeout(end, (big ? MS30 : MS) / fast);

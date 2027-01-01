@@ -16,13 +16,13 @@ const NET = U => {
   /* ---------- 帳戶 ---------- */
   const DB = { collection(p) { const m = p.match(/^data\/users\/([^/]+)(\/voice)?/), b = m ? `u/${m[1]}/${m[2] ? 'voice' : 'fans'}` : `voices/${p.split('/')[1]}`; return { async get() { const v = (await ref(b).get()).val() || {}; return { docs: Object.entries(v).map(([id, d]) => ({ id, data: () => d })) }; }, doc: id => ({ set: d => ref(`${b}/${id}`).set(d), delete: () => ref(`${b}/${id}`).remove() }) }; } };
   const REAL = () => me && !me.isAnonymous; let sv = 0, loaded = '';
-  const KEEP = ['name', 'x', 'y', 'rounds', 'flowPass', 'multi', 'sec', 'preset', 'mute', 'sex', 'ex', 'music'];
+  const KEEP = ['name', 'x', 'y', 'rounds', 'flowPass', 'multi', 'sec', 'preset', 'mute', 'sex', 'ex', 'music', 'v'];
   const saveCfg = () => { if (!REAL() || loaded !== me.uid) return; clearTimeout(sv); sv = setTimeout(() => ref(`u/${me.uid}/cfg`).set(J(Object.fromEntries(KEEP.map(k => [k, cfg[k]])))).catch(() => {}), 800); };
   let known; const first = new Promise(r => { known = r; }); // 第一次知道有冇登入
   async function onUser(u) {
     me = u; acct(); if (!REAL() || loaded === u.uid) return;
     try {
-      const s = (await ref(`u/${u.uid}/cfg`).get()).val(); if (s) { const c = JSON.parse(s); for (const k of KEEP) if (k in c && typeof c[k] === typeof cfg[k]) cfg[k] = c[k]; }
+      const s = (await ref(`u/${u.uid}/cfg`).get()).val(); if (s) { const c = U.old51(JSON.parse(s)); for (const k of KEEP) if (k in c && typeof c[k] === typeof cfg[k]) cfg[k] = c[k]; }
       const own = (await ref('owner').get().catch(() => null))?.val() === u.uid; await U.sync(DB, u.uid, own, '已登入，永久儲存'); loaded = u.uid; saveCfg();
     } catch { say('登入咗，但暫時攞唔到你嘅設定'); }
     U.lobby(); acct();
@@ -120,6 +120,7 @@ const NET = U => {
     $('#rmsg').textContent = R.host ? (all ? '四人齊，可以開始' : !full ? `仲差 ${on4.filter(k => !R.p[k]).length} 個人，將號碼或者連結傳畀朋友，或者用電腦凳腳` : '等緊大家準備好') : r ? '等房主開始' : '睇清楚設定，再撳「準備好」';
   }
   $('#room').addEventListener('click', async e => {
+    if (e.target.closest('[data-r=snd]')) { if (cfg.mute) { cfg.mute = false; U.keep(); } MUSIC.open(); setTimeout(() => VOICE.say({ me: true, sex: cfg.sex }, '碰'), 250); $('#rsnd').hidden = false; return; }
     const b = e.target.closest('[data-r]'); if (!b || !R || (!R.pub && b.dataset.r !== 'leave')) return; const a = b.dataset.r;
     if (a === 'share') { const url = location.origin + location.pathname + '?r=' + R.code; try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: '換牌台灣牌', text: `入房打牌，房間號碼 ${R.code}`, url }); else { await navigator.clipboard.writeText(url); $('#rmsg').textContent = '已複製連結'; } } catch (x) { if (x.name !== 'AbortError') $('#rmsg').textContent = url; } }
     if (a === 'kick') room('p/' + b.dataset.k).remove();

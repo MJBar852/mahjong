@@ -7,16 +7,18 @@ const VOICE = (() => {
   const set = (k, v) => { try { localStorage.setItem('tw16.v.' + k, JSON.stringify(v)); return true; } catch { return false; } };
   const clips = { me: get('me'), f: get('f'), m: get('m') }, bufs = {};
   let ac, src, cols = null;
-  const ctx = () => { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); return ac; };
+  // 一定要同音樂用同一個通道：嗰個係玩家掂畫面嗰刻開咗鎖嘅。自己另開，連線玩家喺 iPhone 會冇聲
+  const ctx = () => { ac = ac || MUSIC.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); return ac; };
   /* μ-law：每秒 16 KB，每部機都播到 */
   const enc = f => { let s = ''; for (let i = 0; i < f.length; i++) { const x = Math.max(-1, Math.min(1, f[i])), y = Math.log1p(255 * Math.abs(x)) / Math.log(256); s += String.fromCharCode(128 + Math.round((x < 0 ? -y : y) * 127)); } return btoa(s); };
   const dec = b => { const s = atob(b), f = new Float32Array(s.length); for (let i = 0; i < f.length; i++) { const y = (s.charCodeAt(i) - 128) / 127; f[i] = Math.sign(y) * (Math.pow(256, Math.abs(y)) - 1) / 255; } return f; };
   const down = (parts, rate) => { const n = parts.reduce((a, p) => a + p.length, 0), all = new Float32Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } const r = rate / RATE, out = new Float32Array(Math.floor(n / r)); for (let i = 0; i < out.length; i++) { const a = Math.floor(i * r), b = Math.max(a + 1, Math.floor((i + 1) * r)); let t = 0; for (let j = a; j < b; j++) t += all[j]; out[i] = t / (b - a); } return out; };
   const polish = f => { let pk = 0; for (const x of f) pk = Math.max(pk, Math.abs(x)); const g = pk ? Math.min(12, .85 / pk) : 1, e = 160; return f.map((x, i) => x * g * Math.min(1, i / e, (f.length - 1 - i) / e)); };
   const stopAll = () => { try { src?.stop(); } catch {} src = null; try { speechSynthesis.cancel(); } catch {} };
+  // 未開鎖就唔排隊，費事一開鎖全部一齊嗌
   function clip(slot, w) {
     const b = clips[slot]?.[w]; if (!b) return false;
-    try { const key = slot + w; if (bufs[key]?.b !== b) { const f = dec(b), a = ctx().createBuffer(1, f.length, RATE); a.getChannelData(0).set(f); bufs[key] = { b, a }; } stopAll(); src = ctx().createBufferSource(); src.buffer = bufs[key].a; src.connect(ac.destination); src.start(); return true; } catch { return false; }
+    try { const key = slot + w; if (bufs[key]?.b !== b) { const f = dec(b); let a; try { a = ctx().createBuffer(1, f.length, RATE); a.getChannelData(0).set(f); } catch { a = ctx().createBuffer(1, f.length * 3, RATE * 3); const d = a.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = f[i / 3 | 0]; } bufs[key] = { b, a }; } if (ctx().state !== 'running') return true; stopAll(); src = ctx().createBufferSource(); src.buffer = bufs[key].a; src.connect(ac.destination); src.start(); return true; } catch { return false; }
   }
   const yue = () => { try { return speechSynthesis.getVoices().filter(v => /^(zh[-_]HK|yue)/i.test(v.lang)); } catch { return []; } };
   function robot(sex, w) {
@@ -38,12 +40,12 @@ const VOICE = (() => {
   /* 錄音：逐個字等你讀，靜低 0.35 秒就切，跟住下一個 */
   let rec = null;
   async function record(list, slot, on) {
-    const c = ctx(), st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
+    MUSIC.rest(true); const c = ctx(); let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } }); } catch (e) { MUSIC.rest(false); throw e; }
     const inp = c.createMediaStreamSource(st), N = 1024, node = c.createScriptProcessor(N, 1, 1), dt = N / c.sampleRate;
     let i = 0, pre = [], cur = null, quiet = 0, voiced = 0, t = 0, noise = [], thr = .015; const got = [];
     stopAll();
     return new Promise(done => {
-      const fin = () => { if (!rec) return; rec = null; node.onaudioprocess = null; try { inp.disconnect(); node.disconnect(); } catch {} st.getTracks().forEach(x => x.stop()); done(got); };
+      const fin = () => { if (!rec) return; rec = null; node.onaudioprocess = null; try { inp.disconnect(); node.disconnect(); } catch {} st.getTracks().forEach(x => x.stop()); MUSIC.rest(false); done(got); };
       rec = { stop: fin, back() { cur = null; pre = []; if (i) { i--; got.pop(); } on({ word: list[i], i }); } };
       st.getTracks().forEach(x => { x.onended = fin; });
       node.onaudioprocess = e => {

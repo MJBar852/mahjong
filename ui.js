@@ -25,8 +25,9 @@ const $m = n => (n < 0 ? '−$' : '$') + Math.abs(n);
 const T = (k, cls = '', at = '') => k == null ? `<span class="t bk ${cls}" ${at}></span>` : `<span class="t ${cls}" ${at} title="${kname(k)}"><svg aria-label="${kname(k)}"><use href="#k${k}"/></svg></span>`;
 
 /* ---------- 開房 ---------- */
-const base = { name: '你', x: 10, y: 2, rounds: 1, flowPass: false, multi: true, sec: 15, preset: '', fan: defFan(), mute: false, sex: '', ex: 'dice', music: true };
-let cfg = { ...base, ...store.get('cfg', {}) }; cfg.fan = { ...defFan(), ...cfg.fan };
+const base = { name: '你', x: 5, y: 1, rounds: 1, flowPass: false, multi: true, sec: 15, preset: '', fan: defFan(), mute: false, sex: '', ex: 'dice', music: true, v: 2 };
+const old51 = c => { if (!c.v && c.x === 10 && c.y === 2) { c.x = 5; c.y = 1; } c.v = 2; return c; }; // 舊預設 10／2 轉做 5／1，淨係轉一次
+let cfg = { ...base, ...old51(store.get('cfg', { x: 5, y: 1 })) }; cfg.fan = { ...defFan(), ...cfg.fan };
 let presets = store.get('presets', {}), ids = store.get('ids', {}); // 番數表：名 → 番數；名 → 雲端文件
 if (cfg.preset && !presets[cfg.preset]) cfg.preset = '';
 if (!cfg.preset && cfg.fan.缺一門 === 6) cfg.fan.缺一門 = 5; // 舊原廠值
@@ -100,10 +101,10 @@ $('#pdel').onclick = async () => {
 
 /* ---------- 聲音 ---------- */
 let ac; const TONE = { tile: [[900, .03], [420, .04]], draw: [[600, .02]], call: [[520, .09], [780, .12]], alert: [[880, .08], [1175, .14]], dice: [[300, .03], [500, .03], [260, .03]], win: [[523, .12], [659, .12], [784, .12], [1047, .3]], tick: [[1000, .03]], ting: [[1568, .5]] };
-const audio = () => { if (cfg.mute) return null; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; } catch { return null; } };
+const audio = () => { if (cfg.mute) return null; try { ac = ac || MUSIC.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); return ac; } catch { return null; } };
 function snd(n) {
   if (cfg.mute) return;
-  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); let t = ac.currentTime; for (const [f, d] of TONE[n]) { const o = ac.createOscillator(), g = ac.createGain(); o.type = n === 'tile' || n === 'dice' ? 'triangle' : 'sine'; o.frequency.value = f; g.gain.setValueAtTime(.16, t); g.gain.exponentialRampToValueAtTime(.001, t + d + .06); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .08); t += d; } } catch {}
+  try { ac = ac || MUSIC.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); if (ac.state !== 'running') return; let t = ac.currentTime; for (const [f, d] of TONE[n]) { const o = ac.createOscillator(), g = ac.createGain(); o.type = n === 'tile' || n === 'dice' ? 'triangle' : 'sine'; o.frequency.value = f; g.gain.setValueAtTime(.16, t); g.gain.exponentialRampToValueAtTime(.001, t + d + .06); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .08); t += d; } } catch {}
   if (n === 'alert') try { navigator.vibrate?.(60); } catch {}
 }
 
@@ -304,7 +305,7 @@ function seaView() {
   ov(`<h2>牌海合共 ${n} 隻${k ? `：${k}` : ''}</h2>${rows}<p class="only">1 至 5 隻計五隻內，6 至 7 隻計七隻內，8 至 10 隻計十隻內，11 隻或以上冇番。${last != null ? '出沖嗰隻都計。' : '自摸嗰隻唔計。'}俾人上、碰、槓走嘅牌唔喺牌海，所以唔計。</p>`, '<button data-a="close">返回計數</button>', 'sea');
 }
 function fanView() { ov(`<h2>今場番數表</h2><div class="cols">${[0, 1].map(s => `<table>${FANS.filter((_, i) => i % 2 === s).map(([n, d, , t]) => `<tr><td>${n}　<span style="color:var(--dim)">${t}</span></td><td>${G.cfg.fan[n]}${G.cfg.fan[n] !== d ? `（原 ${d}）` : ''}</td></tr>`).join('')}</table>`).join('')}</div>`, close); }
-function logView() { const L = G.m.M.log; ov(`<h2>每鋪計錢紀錄</h2>${L.length ? L.slice().reverse().map(o => `<div class="card"><h3>第 ${o.no} 鋪：${title(o)}</h3>${calc(o)}</div>`).join('') : '<p>未打完第一鋪，暫時冇紀錄。</p>'}`, close); }
+function logView() { const L = G.m.M.log; ov(`<h2>每鋪計錢紀錄</h2>${L.length ? L.slice().reverse().map(o => `<div class="card"><h3>第 ${o.no} 鋪：${title(o)}</h3>${o.wins.map(w => (w.hand ? hand17(o, w) : '') + calc({ ...o, wins: [w], pulls: [], moves: [], bonus: 0, nw: o.wins.length })).join('')}${calc({ ...o, wins: [] })}</div>`).join('') : '<p>未打完第一鋪，暫時冇紀錄。</p>'}`, close); }
 function quit() { clearInterval(G.iv); G.alive = false; G.m.dead = true; G = null; layer.innerHTML = ''; stage.hidden = true; $('#lobby').hidden = false; lobby(); }
 
 /* ---------- 計錢清單 ---------- */
@@ -351,8 +352,10 @@ function adDone(f) { const w = ad.w.w; if (G.net) { ad = null; $('#adj')?.remove
 stage.addEventListener('input', e => { const r = e.target.closest?.('.ar'); if (r && ad) { const n = r.dataset.n; ad.v[n] = Math.max(n === '其他調整' ? -999 : 0, Math.min(999, Math.round(+e.target.value) || 0)); adCalc(); } });
 stage.addEventListener('change', e => { if (!ad) return; if (e.target.id === 'as' && e.target.value) { const n = e.target.value; ad.v[n] = G.cfg.fan[n]; ad.was[n] = ad.orig[n] = 0; adList(); $(`#al [data-n="${n}"]`).scrollIntoView({ block: 'nearest' }); } else if (e.target.closest('.ar')) { e.target.value = ad.v[e.target.closest('.ar').dataset.n]; } });
 
+/* 食糊鋪排：副露、手牌、食嗰隻、花 */
+const hand17 = (o, w) => { const hd = w.hand.slice(); if (o.type === 'self' && o.uid != null) hd.splice(hd.indexOf(o.uid), 1); return `<div class="tl">${w.melds.map(m => `<span>${m.u.map(u => T(kind(u))).join('')}</span>`).join('')}<span>${hd.map(u => T(kind(u))).join('')}</span>${o.uid != null ? `<span>${T(kind(o.uid), 'last')}</span>` : ''}${w.fl.length ? `<span>${w.fl.map(u => T(kind(u))).join('')}</span>` : ''}</div>`; };
 function endView(o) {
-  const M = G.m.M, tiles = w => { const hd = w.hand.slice(); if (o.type === 'self' && o.uid != null) hd.splice(hd.indexOf(o.uid), 1); return `<div class="tl">${w.melds.map(m => `<span>${m.u.map(u => T(kind(u))).join('')}</span>`).join('')}<span>${hd.map(u => T(kind(u))).join('')}</span>${o.uid != null ? `<span>${T(kind(o.uid), 'last')}</span>` : ''}${w.fl.length ? `<span>${w.fl.map(u => T(kind(u))).join('')}</span>` : ''}</div>`; };
+  const M = G.m.M, tiles = w => hand17(o, w);
   const many = o.wins.length > 1 && o.type === 'ron' ? `<div class="card"><h3>一炮${o.wins.length === 3 ? '三' : '兩'}響，${nm(o.from)}出沖</h3><table>${o.wins.map(w => `<tr><td>賠 ${nm(w.w)}：${w.pays[0].fan} 番</td><td><b>$${w.pays[0].amt}</b></td></tr>`).join('')}<tr class="sum"><td>今鋪合共</td><td>$${o.wins.reduce((a, w) => a + w.pays[0].amt, 0)}</td></tr></table></div>` : '';
   ov(`<h2>${G.demo ? '示範，' : ''}第 ${o.handNo} 鋪：${title(o)}</h2>${many}${o.wins.map(w => `<div class="card">${tiles(w)}${calc({ ...o, wins: [w], pulls: [], moves: [], bonus: 0, edit: true, nw: o.wins.length })}</div>`).join('')}<div class="card">${calc({ ...o, wins: [] }) || '<p class="ln">今鋪冇拉莊變動。</p>'}</div><div class="card"><h3>計到而家</h3>${balance()}</div><p>${o.over ? '最後一鋪打完，拉莊數已全部找清。' : `下一鋪：${nm(M.dealer)} 做莊${M.n ? `，連 ${M.n}（莊番 ${2 * M.n + 1}）` : ''}`}</p>`,
     o.canQuit.filter(() => !o.over).map(w => `<button class="q" data-a="giveup" data-w="${w}">向 ${nm(w)} 投降，找清 $${M.debt[w][0]}</button>`).join('') + `<button class="r" data-a="end">${G.demo ? '睇完，返回' : o.over ? '睇總結' : '確認，下一鋪'}</button>`, 'end');
@@ -373,6 +376,13 @@ async function dice(d) {
   if (!one && !d.off) t += `<br>${d.go ? `${d.pat ? `擲中彩骰${d.pat} ${s}` : '鋪鋪換牌'}，補完花就換 ${d.n} 張${min}` : '冇擲中彩骰，今鋪唔使換牌'}`;
   if (d.bonus) t += `<br>${d.bonus > 0 ? '圍骰：莊家收每家' : '1-2-3：莊家付每家'} $${G.cfg.x}`;
   e.querySelector('button').outerHTML = `${one ? '' : wallPic(d.open, D0)}<h2 style="margin:0">${t}</h2>`; if (!one) e.classList.add('open'); draw(); await sleep(one ? 2000 : d.go ? 3000 : 2300); e.remove();
+}
+/* 碰樽畫面上面嘅大字：邊個食、自摸定食糊、幾多番、邊個出沖 */
+function cheerText(o) {
+  const W = o.wins, one = W.length === 1, f = W[0].pays.map(p => p.fan), full = one && f.every(x => x === f[0]) && f[0] !== W[0].total ? f[0] : 0;
+  const how = o.type === 'flower' ? '八隻花' : o.type === 'self' ? (o.heaven ? '天胡' : '自摸') : o.rob ? '搶槓食糊' : '食糊';
+  return { top: one ? `<u>${nm(W[0].w)}</u><b>${how}</b>` : `<b>一炮${W.length === 3 ? '三' : '兩'}響</b>`, mid: W.map(w => `<p>${one ? '' : `<u>${nm(w.w)}</u>`}<b>${w.total}</b><i>番</i></p>`).join(''), many: !one,
+    sub: [o.type === 'ron' ? `<u>${nm(o.from)}</u>${o.rob ? '被搶槓' : '出沖'}` : '', full ? `連莊番共 ${full} 番` : ''].filter(Boolean).join('　') };
 }
 /* 過水：只係話畀自己知，唔可以畀其他人見到 */
 const wet = t => { const w = G.m.S.water; if (w?.t === t && w.q.includes(0) && w.u !== G.wet) { G.wet = w.u; toast(`過水，今次唔食得 ${kname(kind(w.u))}<small>你之前放過咗呢張，自己再摸牌之後先可以食返</small>`, 2400); } };
@@ -396,7 +406,7 @@ const EV = {
     layer.innerHTML = `<div class="mid" id="seat" style="top:14%"><h2>隨機執位</h2><div class="seats">${o.map((p, i) => `<div style="animation-delay:${i * .45}s">${T(27 + i)}<b>${nm(p)}</b><br>${i ? POS[p] || '你' : '<span class="bd z">莊家</span>'}</div>`).join('')}</div></div>`; snd('dice'); await sleep(3400); if (G) layer.innerHTML = '';
   },
   async show(o) {
-    G.reveal = true; draw(); if (o.type === 'flow') await toast('流局', 1300); else { o.wins.forEach(w => bubble(w.w, o.type === 'self' ? '自摸！' : o.type === 'flower' ? '八隻花！' : '食糊！')); snd('win'); o.wins.forEach((w, i) => setTimeout(() => voice(w.w, o.type === 'self' ? '自摸' : '食糊'), 250 + i * 750)); await sleep(1700 + (o.wins.length - 1) * 600); await CHEERS.play(layer, audio(), FAST, !!G?.net, o.wins.some(w => w.total > 30)); }
+    G.reveal = true; draw(); if (o.type === 'flow') await toast('流局', 1300); else { o.wins.forEach(w => bubble(w.w, o.type === 'self' ? '自摸！' : o.type === 'flower' ? '八隻花！' : '食糊！')); snd('win'); o.wins.forEach((w, i) => setTimeout(() => voice(w.w, o.type === 'self' ? '自摸' : '食糊'), 250 + i * 750)); await sleep(1700 + (o.wins.length - 1) * 600); await CHEERS.play(layer, audio(), FAST, !!G?.net, o.wins.some(w => w.total > 30), cheerText(o)); }
   },
   async end(o) {
     await EV.show(o); if (!G) return; G.give = []; endView(o); await new Promise(r => { G.end = r; }); $('#end')?.remove(); return { surrender: G.give };
@@ -430,7 +440,7 @@ async function demo(n) {
   layer.innerHTML = ''; stage.querySelectorAll('.pn,#inf,#act,#hand').forEach(x => { x.innerHTML = ''; }); $('#lobby').hidden = true; stage.hidden = false; fit();
   m.finish({ type: 'ron', winners: n === 3 ? [1, 2, 3] : [1, 2], from: 0, uid }); draw(); endView(m.out); await new Promise(x => { g.end = x; }); quit();
 }
-window.__demo = demo; // 淨係自動測試用
+window.__demo = demo; window.__cheer = cheerText; // 淨係自動測試用
 const boom = m => { if ($('#err')) return; document.body.insertAdjacentHTML('beforeend', `<div id="err" style="position:fixed;inset:auto 16px 16px;z-index:99;background:#7a1a13;padding:14px;border-radius:12px">程式出錯，今鋪可以由頭再打。<br><small>${esc(m)}</small><br><button id="re" style="margin-top:8px">重新載入</button></div>`); $('#re').onclick = () => location.reload(); };
 addEventListener('error', e => boom(e.message)); addEventListener('unhandledrejection', e => boom(e.reason?.message || e.reason));
 $('#start').onclick = () => { if (net?.backRoom()) return; if (!cfg.sex) { $('#sex').classList.add('bad'); $('#sex').scrollIntoView({ block: 'center' }); $('#sex').previousElementSibling.querySelector('small').textContent = '請先揀性別，再開始打牌'; return; } play(); }; $('#resume').onclick = () => play(store.get('match'));
@@ -443,7 +453,10 @@ const musOn = () => cfg.music && !cfg.mute, musT = () => !musOn() ? '音樂：�
 let lock = false; addEventListener('pointerdown', () => { lock = MUSIC.locked; }, true); // 未有聲嗰陣撳音樂掣，係開聲，唔係熄
 const musL = () => { for (const i of ['#cmus', '#lmus']) if ($(i).textContent !== musT()) { $(i).textContent = musT(); $(i).setAttribute('aria-pressed', musOn()); } }, mus = () => { musL(); MUSIC.tick(); };
 for (const i of ['#cmus', '#lmus']) $(i).onclick = () => { if (musOn() && lock) lock = false; else if (musOn()) cfg.music = false; else { cfg.music = true; cfg.mute = false; } keep(); mus(); };
-setInterval(musL, 300); // 登入之後設定可能會變
+/* 入咗房或者打緊牌，但瀏覽器仲鎖住聲：擺粒掣出嚟提，撳邊度都開到 */
+const unm = document.createElement('button'); unm.id = 'unm'; unm.textContent = '撳一下開聲'; unm.hidden = true; document.body.append(unm);
+const musU = () => { const show = !cfg.mute && MUSIC.locked && (!!G || !$('#room').hidden), h = G ? stage : document.body; if (show && unm.parentNode !== h) h.append(unm); if (unm.hidden === show) unm.hidden = !show; };
+setInterval(() => { musL(); musU(); }, 300); // 登入之後設定可能會變
 MUSIC.rule(() => {
   if (!musOn() || VOICE.rec || !$('#voicev').hidden) return null;
   if (!G || G.demo) return 'lobby';
@@ -459,7 +472,7 @@ $('#wback').onclick = () => { document.activeElement?.blur?.(); $('#wishv').hidd
 $('#csup').onclick = $('#lsup').onclick = () => { INTRO.support($('#supt'), $('#pay')); page('supv'); };
 mus(); if (Date.now() - reopen < 90000) { vopen(); vmsg('用得咪喇，再撳一次開始錄'); } else if (!window.MJ_NOCOVER) { $('#lobby').hidden = true; $('#cover').hidden = false; }
 lobby(); if (!window.FB) sync(); else {
-  net = NET({ $, esc, store, cfg, EV, FAST, get G() { return G; }, set G(g) { G = g; }, ask, ov, draw, endView, overView, keep, lobby, page, sync: sync2, endShow: o => EV.show(o), rnd: Math.random,
+  net = NET({ $, esc, old51, store, cfg, EV, FAST, get G() { return G; }, set G(g) { G = g; }, ask, ov, draw, endView, overView, keep, lobby, page, sync: sync2, endShow: o => EV.show(o), rnd: Math.random,
     open() { layer.innerHTML = ''; stage.querySelectorAll('.pn,#inf,#act,#hand').forEach(e => { e.innerHTML = ''; e._h = null; }); [...PG, 'fanv', 'voicev'].forEach(x => { $('#' + x).hidden = true; }); stage.hidden = false; fit(); },
     shut() { layer.innerHTML = ''; stage.hidden = true; } });
   $('#online').hidden = false; $('#online').onclick = () => net.open(); $('#enter').className = ''; $('#enter').textContent = '自己對電腦'; window.__NET = net;
