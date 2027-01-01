@@ -30,7 +30,7 @@ const NET = U => {
     $('#oname').value = cfg.name === '你' ? '' : cfg.name;
     $('#acct').innerHTML = REAL() ? `<div class="row"><b>已登入<small>${esc(me.email)}</small></b><button class="q" data-o="out">登出</button></div>`
       : `<div class="row"><b>帳戶<small>開房一定要登入。淨係入房可以唔登入，做訪客。</small></b><form id="lf"><input type="email" id="em" placeholder="電郵" aria-label="電郵" autocomplete="email"><input type="password" id="pw" placeholder="密碼（最少 6 個字）" aria-label="密碼" autocomplete="current-password"><div class="bar"><button type="submit" data-o="in">登入</button><button type="button" data-o="reg">開新帳戶</button><button type="button" class="q" data-o="lost">忘記密碼</button></div></form></div>`;
-    $('#omake').hidden = !REAL();
+    $('#omake').hidden = $('#onewr').hidden = !REAL(); $('#odup').hidden = true;
   }
   $('#acct').addEventListener('submit', e => { e.preventDefault(); });
   $('#acct').addEventListener('click', e => {
@@ -48,10 +48,26 @@ const NET = U => {
   const ready = () => { const n = $('#oname').value.trim(); if (!n) { say('請先填個名'); $('#oname').focus(); return false; } cfg.name = n; U.keep(); if (!cfg.sex) { say('請先揀性別'); $('#osex').classList.add('bad'); return false; } return true; };
   const roomCfg = () => { const c = JSON.parse(J(cfg)); return Object.fromEntries(['x', 'y', 'rounds', 'flowPass', 'multi', 'sec', 'ex', 'preset', 'fan'].map(k => [k, c[k]])); };
   const newCode = () => { const d = [...'0123456789']; let s = ''; while (s.length < 6) s += d.splice(Math.random() * d.length | 0, 1); return s; };
-  async function create() {
-    if (!ready()) return;
-    for (let i = 0; ; i++) { const code = newCode(); try { await ref('r/' + code).set({ pub: { host: me.uid, at: firebase.database.ServerValue.TIMESTAMP, cfg: J(roomCfg()), rev: 1, st: 'lobby' }, p: { 0: mine() } }); return enter(code, 0); } catch (e) { if (i > 4) throw e; } }
+  /* free 可以用、mine 自己舊房、taken 有人用緊。過咗 24 小時又冇真人喺度先當冇人用（資料庫規則只睇 24 小時） */
+  async function codeState(code) {
+    const [pub, ps] = (await Promise.all([ref(`r/${code}/pub`).get(), ref(`r/${code}/p`).get()])).map(s => s.val());
+    if (!pub) return 'free'; if (pub.host === me.uid) return 'mine';
+    return pub.at < now() - 86400000 && !on4.some(k => ps?.[k]?.on && !ps[k].ai) ? 'free' : 'taken';
   }
+  const openRoom = async code => { await ref('r/' + code).set({ pub: { host: me.uid, at: firebase.database.ServerValue.TIMESTAMP, cfg: J(roomCfg()), rev: 1, st: 'lobby' }, p: { 0: mine() } }); $('#onew').value = ''; enter(code, 0); };
+  const TAKEN = c => `房號 ${c} 有人用緊，請揀過個`;
+  async function create() {
+    $('#odup').hidden = true; if (!ready()) return;
+    const code = $('#onew').value.trim();
+    if (code) {
+      if (!/^\d{6}$/.test(code)) { $('#onew').focus(); return say('自選房號要係 6 個數字，或者留空由系統抽'); }
+      const st = await codeState(code); if (st === 'taken') return say(TAKEN(code));
+      if (st === 'mine') { $('#odup').dataset.c = code; $('#odup p').textContent = `你之前開咗 ${code} 呢間房，仲未閂。開新房會即刻散咗舊房，未打完嘅牌局會冇咗。`; $('#odup').hidden = false; return; }
+      try { return await openRoom(code); } catch (e) { if (await codeState(code) === 'taken') return say(TAKEN(code)); throw e; }
+    }
+    for (let i = 0; ; i++) { const c = newCode(); try { if (await codeState(c) !== 'free') throw Error('taken'); return await openRoom(c); } catch (e) { if (i > 4) throw e; } }
+  }
+  async function replaceRoom(code) { if (!ready()) return; await ref('r/' + code).remove(); await openRoom(code); } // 先刪後開，舊房玩家先會收到散房
   async function join(code) {
     if (!/^\d{6}$/.test(code)) return say('房間號碼係 6 個數字'); if (!ready()) return;
     if (!me) { await au.signInAnonymously(); me = au.currentUser; }
@@ -259,7 +275,8 @@ const NET = U => {
     firebase.initializeApp(FB); au = firebase.auth(); db = firebase.database(); if (FB.emu) { au.useEmulator('http://127.0.0.1:9099', { disableWarnings: true }); db.useEmulator('127.0.0.1', 9000); }
     au.languageCode = 'zh-HK'; ref('.info/serverTimeOffset').on('value', s => { off = s.val() || 0; }); ref('.info/connected').on('value', s => { up = !!s.val(); if (up && R) { here(); H?.push(); } banner(); });
     $('#oname').oninput = e => { cfg.name = e.target.value.trim() || '你'; U.keep(); };
-    $('#omake').onclick = e => act(e.target, create); $('#ojoin').onclick = e => act(e.target, () => join($('#ocode').value.trim())); $('#oset').onclick = () => toEdit('改好，返回'); $('#oback').onclick = () => U.page('cover');
+    $('#omake').onclick = e => act(e.target, create); $('#onew').oninput = () => { $('#odup').hidden = true; };
+    $('#oold').onclick = e => act(e.target, () => join($('#odup').dataset.c)); $('#orep').onclick = e => act(e.target, () => replaceRoom($('#odup').dataset.c)); $('#ojoin').onclick = e => act(e.target, () => join($('#ocode').value.trim())); $('#oset').onclick = () => toEdit('改好，返回'); $('#oback').onclick = () => U.page('cover');
     const code = new URLSearchParams(location.search).get('r') || store.get('room', ''); if (/^\d{6}$/.test(code || '')) $('#ocode').value = code;
     let once = false; au.onAuthStateChanged(async u => { await onUser(u); if (once) return; once = true; if (!/^\d{6}$/.test(code || '')) return; U.page('onl'); if (u && cfg.sex && cfg.name !== '你' && store.get('room') === code) act($('#ojoin'), () => join(code)); else say(`房間號碼 ${code}：填好個名同性別，再撳「入房」`); });
     acct();
