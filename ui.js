@@ -371,8 +371,10 @@ async function dice(d) {
   if (d.bonus) t += `<br>${d.bonus > 0 ? '圍骰：莊家收每家' : '1-2-3：莊家付每家'} $${G.cfg.x}`;
   e.querySelector('button').outerHTML = `${one ? '' : wallPic(d.open, D0)}<h2 style="margin:0">${t}</h2>`; if (!one) e.classList.add('open'); draw(); await sleep(one ? 2000 : d.go ? 3000 : 2300); e.remove();
 }
+/* 過水：只係話畀自己知，唔可以畀其他人見到 */
+const wet = t => { const w = G.m.S.water; if (w?.t === t && w.q.includes(0) && w.u !== G.wet) { G.wet = w.u; toast(`過水，今次唔食得 ${kname(kind(w.u))}<small>你之前放過咗呢張，自己再摸牌之後先可以食返</small>`, 2400); } };
 const EV = {
-  async deal() { G.reveal = false; layer.innerHTML = ''; draw(); await sleep(250); },
+  async deal() { G.reveal = false; G.wet = null; layer.innerHTML = ''; draw(); await sleep(250); },
   async take({ t }) { snd('tile'); draw(); await sleep(t < 4 ? 330 : 700); },
   async swap(d) { await toast(`${d.pat ? '彩骰' + d.pat : '鋪鋪換牌'}，開始換牌！<small>每人換 ${d.n} 張</small>`, 1200); },
   async flower({ p }) { bubble(p, '補花'); voice(p, '補花'); snd('draw'); draw(); await sleep(420); },
@@ -384,8 +386,8 @@ const EV = {
   async play() { draw(); await toast(`開始打牌<small>${sayer(G.m.M.dealer)}先出牌</small>`, 900); },
   async draw({ p }) { if (G.m.S.flew) { bubble(p, '補花'); voice(p, '補花'); } snd('draw'); draw(); await sleep(p ? 160 : 60); },
   async auto() { draw(); await sleep(750); },
-  async discard({ p, u, ting }) { snd(ting ? 'ting' : 'tile'); voice(p, ting ? '叮' : VOICE.kw(kind(u))); if (ting) bubble(p, '叮！'); draw(); await sleep(ting ? 850 : 330); },
-  async call({ p, say }) { bubble(p, say); snd('call'); voice(p, say.slice(-1)); draw(); await sleep(800); },
+  async discard({ p, u, ting }) { snd(ting ? 'ting' : 'tile'); voice(p, ting ? '叮' : VOICE.kw(kind(u))); if (ting) bubble(p, '叮！'); draw(); wet('d'); await sleep(ting ? 850 : 330); },
+  async call({ p, say }) { bubble(p, say); snd('call'); voice(p, say.slice(-1)); draw(); if (say === '加槓') wet('k'); await sleep(800); },
   async seat() {
     const D0 = G.m.M.dealer, o = [0, 1, 2, 3].map(i => (D0 + i) % 4);
     layer.innerHTML = `<div class="mid" id="seat" style="top:14%"><h2>隨機執位</h2><div class="seats">${o.map((p, i) => `<div style="animation-delay:${i * .45}s">${T(27 + i)}<b>${nm(p)}</b><br>${i ? POS[p] || '你' : '<span class="bd z">莊家</span>'}</div>`).join('')}</div></div>`; snd('dice'); await sleep(3400); if (G) layer.innerHTML = '';

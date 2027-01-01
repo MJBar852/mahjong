@@ -413,7 +413,7 @@ class Match {
       }
       const h = S.hand[p]; h.splice(h.indexOf(u), 1); this.sort(p); S.drawn[p] = null; S.fresh = [];
       if (ting && waits(counts(h), this.need(p)).length) S.ting[p] = true; else ting = false;
-      S.disc[p].push(u); S.last = { u, p }; S.nd++;
+      S.disc[p].push(u); S.last = { u, p }; S.nd++; this.wet(p, u, 'd');
       await this.io.ev('discard', { p, u, ting });
       const c = await this.claims(p, u);
       if (c.win) return { type: 'ron', winners: c.win, from: p, uid: u, earth: p === D && S.nd === 1 };
@@ -426,8 +426,10 @@ class Match {
       if (c.a === 'kong') { S.rep = 1; const r = this.draw(q, true); if (r !== 'ok') return r === 'eight' ? { type: 'flower', winners: [q] } : { type: 'flow', winners: [] }; mode = 'kong'; await this.io.ev('draw', { p: q }); }
     }
   }
+  wet(p, u, t) { const S = this.S, k = kind(u); S.water = { u, t, q: [0, 1, 2, 3].filter(q => { if (q === p || !S.pass[q].has(k)) return false; const c = counts(S.hand[q]); c[k]++; return isWin(c, this.need(q)); }) }; } // 本身食得，但過緊水嘅人
   canRon(q, k) { const c = counts(this.S.hand[q]); c[k]++; return !this.S.pass[q].has(k) && isWin(c, this.need(q)); }
   async robbers(p, u) {
+    this.wet(p, u, 'k');
     const k = kind(u), qs = [1, 2, 3].map(i => (p + i) % 4).filter(q => this.canRon(q, k));
     const as = await Promise.all(qs.map(q => this.ask(q, { t: 'claim', ron: true, u, from: p, rob: true, chis: [] })));
     const w = qs.filter((q, i) => as[i].a === 'ron'); qs.forEach(q => { if (!w.includes(q)) this.S.pass[q].add(k); });
