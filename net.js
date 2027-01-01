@@ -16,7 +16,7 @@ const NET = U => {
   /* ---------- 帳戶 ---------- */
   const DB = { collection(p) { const m = p.match(/^data\/users\/([^/]+)(\/voice)?/), b = m ? `u/${m[1]}/${m[2] ? 'voice' : 'fans'}` : `voices/${p.split('/')[1]}`; return { async get() { const v = (await ref(b).get()).val() || {}; return { docs: Object.entries(v).map(([id, d]) => ({ id, data: () => d })) }; }, doc: id => ({ set: d => ref(`${b}/${id}`).set(d), delete: () => ref(`${b}/${id}`).remove() }) }; } };
   const REAL = () => me && !me.isAnonymous; let sv = 0, loaded = '';
-  const KEEP = ['name', 'x', 'y', 'rounds', 'flowPass', 'multi', 'sec', 'preset', 'mute', 'sex', 'ex', 'music', 'v'];
+  const KEEP = ['name', 'x', 'y', 'rounds', 'flowPass', 'multi', 'sec', 'preset', 'mute', 'sex', 'ex', 'music', 'v', 'hear'];
   const saveCfg = () => { if (!REAL() || loaded !== me.uid) return; clearTimeout(sv); sv = setTimeout(() => ref(`u/${me.uid}/cfg`).set(J(Object.fromEntries(KEEP.map(k => [k, cfg[k]])))).catch(() => {}), 800); };
   let known; const first = new Promise(r => { known = r; }); // 第一次知道有冇登入
   async function onUser(u) {
@@ -96,7 +96,16 @@ const NET = U => {
     L('pub', 'value', s => { const v = s.val(); if (!v) return gone(R.host ? '' : '房主已經解散呢間房'); const was = R.pub?.st; R.pub = v; R.cfg = JSON.parse(v.cfg); draw(); if (v.st === 'play' && !H && !C) R.host ? resume() : !R.left && follow(); if (v.st !== 'play') { if (R.left) { R.left = null; here(); } if (was === 'play' && C) stop(); } draw(); });
     if (up) here(); const mv = VOICE.clips.me; (Object.keys(mv).length ? room('v/' + i).set(J(mv)) : room('v/' + i).remove()).catch(() => {});
     L('v', 'child_added', gotV); L('v', 'child_changed', gotV); $('#rgo').disabled = true; $('#rcode').textContent = code; for (const x of ['#rps', '#rset', '#rres']) $(x).innerHTML = ''; $('#rmsg').textContent = '入緊房…'; U.page('room'); draw();
+    TALK.join({ i, ref: room, people: () => R?.p || {}, hear: () => cfg.hear !== false, up: () => up, ui: talkUI, say: t => U.toast(t, 2600) }); R.offs.push(TALK.leave);
   }
+  /* 傾計：咪掣、邊個開緊咪、邊個講緊嘢 */
+  function talkUI() {
+    for (const b of document.querySelectorAll('.micb')) { const on = TALK.live; if (b.hidden === TALK.ok) b.hidden = !TALK.ok; const t = TALK.busy ? '開緊…' : on ? '熄咪' : '開咪'; if (b.textContent !== t) b.textContent = t; b.classList.toggle('live', on); b.setAttribute('aria-pressed', on); }
+    const g = U.G; if (g?.net) for (const p of on4) { const e = $('#stage .p' + p), m = TALK.of(g.slots[p]); if (e.dataset.mic !== m) e.dataset.mic = m; }
+    $('#rps').querySelectorAll('.row').forEach((e, k) => { const m = TALK.of(k); if (e.dataset.mic !== m) e.dataset.mic = m; });
+    const h = $('#rtalk'); if (h.hidden === TALK.ok) h.hidden = !TALK.ok;
+  }
+  const mic = async () => { const t = await TALK.toggle(); talkUI(); if (t) U.G ? U.toast(t, 2000) : $('#rtn').textContent = t; };
   const gotV = s => { if (+s.key !== R.i) try { VOICE.clips['s' + s.key] = JSON.parse(s.val()); } catch {} };
   function here() { if (!R || R.left) return; const o = room(`p/${R.i}/on`); o.onDisconnect().set(false).catch(() => {}); o.set(!(R.host && document.hidden)).catch(() => {}); }
   function gone(t) { if (!R) return; stop(); R.offs.forEach(f => f()); R = null; store.set('room', null); history.replaceState(null, '', location.pathname); document.body.classList.remove('inroom'); $('#start').textContent = '開始打牌'; U.page('onl'); acct(); say(t || ''); }
@@ -121,6 +130,7 @@ const NET = U => {
   }
   $('#room').addEventListener('click', async e => {
     if (e.target.closest('[data-r=snd]')) { if (cfg.mute) { cfg.mute = false; U.keep(); } MUSIC.open(); setTimeout(() => VOICE.say({ me: true, sex: cfg.sex }, '碰'), 250); $('#rsnd').hidden = false; return; }
+    if (e.target.closest('[data-r=mic]')) return mic();
     const b = e.target.closest('[data-r]'); if (!b || !R || (!R.pub && b.dataset.r !== 'leave')) return; const a = b.dataset.r;
     if (a === 'share') { const url = location.origin + location.pathname + '?r=' + R.code; try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: '換牌台灣牌', text: `入房打牌，房間號碼 ${R.code}`, url }); else { await navigator.clipboard.writeText(url); $('#rmsg').textContent = '已複製連結'; } } catch (x) { if (x.name !== 'AbortError') $('#rmsg').textContent = url; } }
     if (a === 'kick') room('p/' + b.dataset.k).remove();
@@ -282,7 +292,7 @@ const NET = U => {
   function init() {
     setInterval(() => { if (C && R?.away[0]) banner(); }, 1000);
     firebase.initializeApp(FB); au = firebase.auth(); db = firebase.database(); if (FB.emu) { au.useEmulator('http://127.0.0.1:9099', { disableWarnings: true }); db.useEmulator('127.0.0.1', 9000); }
-    au.languageCode = 'zh-HK'; ref('.info/serverTimeOffset').on('value', s => { off = s.val() || 0; }); ref('.info/connected').on('value', s => { up = !!s.val(); if (up && R) { here(); H?.push(); } banner(); });
+    au.languageCode = 'zh-HK'; ref('.info/serverTimeOffset').on('value', s => { off = s.val() || 0; }); ref('.info/connected').on('value', s => { up = !!s.val(); if (up && R) { here(); H?.push(); TALK.pub(); } banner(); });
     $('#oname').oninput = e => { cfg.name = e.target.value.trim() || '你'; U.keep(); };
     $('#omake').onclick = e => act(e.target, create); $('#ocode').oninput = () => { $('#onf').hidden = true; }; $('#onf').onclick = e => { $('#onew').value = e.target.dataset.c; act(e.target, create); }; $('#onew').oninput = () => { $('#odup').hidden = true; };
     $('#oold').onclick = e => act(e.target, () => join($('#odup').dataset.c)); $('#orep').onclick = e => act(e.target, () => replaceRoom($('#odup').dataset.c)); $('#ojoin').onclick = e => act(e.target, () => join($('#ocode').value.trim())); $('#oset').onclick = () => toEdit('改好，返回'); $('#oback').onclick = () => U.page('cover');
@@ -291,5 +301,5 @@ const NET = U => {
     acct();
   }
   init();
-  return { backRoom, saveCfg, open() { acct(); U.page('onl'); }, get R() { return R; }, get H() { return H; }, get C() { return C; } };
+  return { backRoom, saveCfg, mic, hear() { cfg.hear = cfg.hear === false; U.keep(); TALK.pub(); }, open() { acct(); U.page('onl'); }, get R() { return R; }, get H() { return H; }, get C() { return C; } };
 };

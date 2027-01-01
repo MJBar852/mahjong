@@ -25,7 +25,7 @@ const $m = n => (n < 0 ? '−$' : '$') + Math.abs(n);
 const T = (k, cls = '', at = '') => k == null ? `<span class="t bk ${cls}" ${at}></span>` : `<span class="t ${cls}" ${at} title="${kname(k)}"><svg aria-label="${kname(k)}"><use href="#k${k}"/></svg></span>`;
 
 /* ---------- 開房 ---------- */
-const base = { name: '你', x: 5, y: 1, rounds: 1, flowPass: false, multi: true, sec: 15, preset: '', fan: defFan(), mute: false, sex: '', ex: 'dice', music: true, v: 2 };
+const base = { name: '你', x: 5, y: 1, rounds: 1, flowPass: false, multi: true, sec: 15, preset: '', fan: defFan(), mute: false, sex: '', ex: 'dice', music: true, hear: true, v: 2 };
 const old51 = c => { if (!c.v && c.x === 10 && c.y === 2) { c.x = 5; c.y = 1; } c.v = 2; return c; }; // 舊預設 10／2 轉做 5／1，淨係轉一次
 let cfg = { ...base, ...old51(store.get('cfg', { x: 5, y: 1 })) }; cfg.fan = { ...defFan(), ...cfg.fan };
 let presets = store.get('presets', {}), ids = store.get('ids', {}); // 番數表：名 → 番數；名 → 雲端文件
@@ -263,6 +263,8 @@ stage.addEventListener('click', e => {
     if (a === 'fans') return fanView();
     if (a === 'mute') { cfg.mute = !cfg.mute; keep(); b.textContent = cfg.mute ? '開聲' : '靜音'; mus(); $('[data-a=mus]')?.replaceChildren(musT()); return; }
     if (a === 'mus') { $('#lmus').onclick(); b.textContent = musT(); $('[data-a=mute]')?.replaceChildren(cfg.mute ? '開聲' : '靜音'); return; }
+    if (a === 'mic') return net.mic();
+    if (a === 'hear') { net.hear(); b.textContent = cfg.hear ? '收聽傾計：開' : '收聽傾計：關'; return; }
     if (a === 'quit') return quit();
     if (a === 'more') { G.more = +b.dataset.n; return G.end?.(); }
     if (a === 'end') return G.end?.();
@@ -297,7 +299,7 @@ stage.addEventListener('click', e => {
 /* 選單同紀錄 */
 const ov = (body, foot, id = '') => { layer.insertAdjacentHTML('beforeend', `<div class="ov" ${id && `id="${id}"`}><div>${body}</div><footer>${foot}</footer></div>`); };
 const close = '<button data-a="close">返回牌局</button>';
-function menu() { const c = G.cfg; ov(`<h2>選單</h2><p>$${c.x} 一底，$${c.y} 一番；打 ${G.m.total} 圈；${{ off: '唔換牌', all: '鋪鋪換牌' }[c.ex] || '彩骰換牌'}；流局${c.flowPass ? '過莊' : '唔過莊'}；${c.multi ? '容許' : '不容許'}一炮多響；番數表：${esc(c.preset || '原廠預設')}</p><p>設定已鎖定，打完先可以改。${!G.net ? '睇選單時會暫停倒數。離開後可以由呢鋪開頭繼續。' : net.H ? '倒數唔會停。你部手機負責派牌，離開咗全枱會停住等你返嚟。撳「結束比賽」就即刻完場：未打完嗰鋪唔計，拉莊數全部找清。' : '倒數唔會停。離開咗會由電腦代打，用返同一條連結就可以返嚟。'}</p>`, `<button data-a="log">每鋪計錢紀錄</button><button data-a="fans">番數表</button><button data-a="mus">${musT()}</button><button data-a="mute">${cfg.mute ? '開聲' : '靜音'}</button><button class="q" data-a="quit">離開牌局</button>${net?.H ? '<button class="q" data-a="kill">結束比賽，計數</button>' : ''}${close}`); }
+function menu() { const c = G.cfg; ov(`<h2>選單</h2><p>$${c.x} 一底，$${c.y} 一番；打 ${G.m.total} 圈；${{ off: '唔換牌', all: '鋪鋪換牌' }[c.ex] || '彩骰換牌'}；流局${c.flowPass ? '過莊' : '唔過莊'}；${c.multi ? '容許' : '不容許'}一炮多響；番數表：${esc(c.preset || '原廠預設')}</p><p>設定已鎖定，打完先可以改。${!G.net ? '睇選單時會暫停倒數。離開後可以由呢鋪開頭繼續。' : net.H ? '倒數唔會停。你部手機負責派牌，離開咗全枱會停住等你返嚟。撳「結束比賽」就即刻完場：未打完嗰鋪唔計，拉莊數全部找清。' : '倒數唔會停。離開咗會由電腦代打，用返同一條連結就可以返嚟。'}</p>`, `${G.net && TALK.ok ? `<button class="q" data-a="hear">收聽傾計：${cfg.hear ? '開' : '關'}</button>` : ''}<button data-a="log">每鋪計錢紀錄</button><button data-a="fans">番數表</button><button data-a="mus">${musT()}</button><button data-a="mute">${cfg.mute ? '開聲' : '靜音'}</button><button class="q" data-a="quit">離開牌局</button>${net?.H ? '<button class="q" data-a="kill">結束比賽，計數</button>' : ''}${close}`); }
 /* 食糊嗰刻嘅牌海，逐隻編號畀人手數 */
 function seaView() {
   const o = G.m.out, S = G.m.S, last = o.type === 'ron' ? o.uid : null, rob = o.rob; let n = 0;
@@ -455,7 +457,7 @@ const musL = () => { for (const i of ['#cmus', '#lmus']) if ($(i).textContent !=
 for (const i of ['#cmus', '#lmus']) $(i).onclick = () => { if (musOn() && lock) lock = false; else if (musOn()) cfg.music = false; else { cfg.music = true; cfg.mute = false; } keep(); mus(); };
 /* 入咗房或者打緊牌，但瀏覽器仲鎖住聲：擺粒掣出嚟提，撳邊度都開到 */
 const unm = document.createElement('button'); unm.id = 'unm'; unm.textContent = '撳一下開聲'; unm.hidden = true; document.body.append(unm);
-const musU = () => { const show = !cfg.mute && MUSIC.locked && (!!G || !$('#room').hidden), h = G ? stage : document.body; if (show && unm.parentNode !== h) h.append(unm); if (unm.hidden === show) unm.hidden = !show; };
+const musU = () => { const show = (!cfg.mute && MUSIC.locked || TALK.blocked) && (!!G || !$('#room').hidden), h = G ? stage : document.body; if (show && unm.parentNode !== h) h.append(unm); if (unm.hidden === show) unm.hidden = !show; };
 setInterval(() => { musL(); musU(); }, 300); // 登入之後設定可能會變
 MUSIC.rule(() => {
   if (!musOn() || VOICE.rec || !$('#voicev').hidden) return null;
@@ -472,7 +474,7 @@ $('#wback').onclick = () => { document.activeElement?.blur?.(); $('#wishv').hidd
 $('#csup').onclick = $('#lsup').onclick = () => { INTRO.support($('#supt'), $('#pay')); page('supv'); };
 mus(); if (Date.now() - reopen < 90000) { vopen(); vmsg('用得咪喇，再撳一次開始錄'); } else if (!window.MJ_NOCOVER) { $('#lobby').hidden = true; $('#cover').hidden = false; }
 lobby(); if (!window.FB) sync(); else {
-  net = NET({ $, esc, old51, store, cfg, EV, FAST, get G() { return G; }, set G(g) { G = g; }, ask, ov, draw, endView, overView, keep, lobby, page, sync: sync2, endShow: o => EV.show(o), rnd: Math.random,
+  net = NET({ $, esc, old51, toast, store, cfg, EV, FAST, get G() { return G; }, set G(g) { G = g; }, ask, ov, draw, endView, overView, keep, lobby, page, sync: sync2, endShow: o => EV.show(o), rnd: Math.random,
     open() { layer.innerHTML = ''; stage.querySelectorAll('.pn,#inf,#act,#hand').forEach(e => { e.innerHTML = ''; e._h = null; }); [...PG, 'fanv', 'voicev'].forEach(x => { $('#' + x).hidden = true; }); stage.hidden = false; fit(); },
     shut() { layer.innerHTML = ''; stage.hidden = true; } });
   $('#online').hidden = false; $('#online').onclick = () => net.open(); $('#enter').className = ''; $('#enter').textContent = '自己對電腦'; window.__NET = net;
