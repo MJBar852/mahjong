@@ -4,6 +4,7 @@ const NET = U => {
   const { $, esc, store, cfg, EV } = U, { AI, FANS, Match } = MJ, on4 = [0, 1, 2, 3];
   let au, db, me = null, up = false, off = 0, R = null, H = null, C = null, wake = null; // R 房間、H 房主端、C 玩家端
   const now = () => Date.now() + off, ref = p => db.ref(p), room = p => ref(`r/${R.code}${p ? '/' + p : ''}`), J = JSON.stringify;
+  const IDLE = window.MJ_IDLE || 120000; // 在線但連續咁耐冇掂過畫面，就由電腦代打
   const LONG = window.MJ_LONG || 120000; // 房主離開幾耐之後，其他人可以完場
   // 完場數：以最近一鋪完結計，拉莊全部找清
   const total = M => M ? on4.map(p => M.cash[p] + on4.reduce((a, l) => a + M.debt[p][l] - M.debt[l][p], 0)) : [0, 0, 0, 0];
@@ -150,9 +151,23 @@ const NET = U => {
     U.G = g; U.open(); lock(); banner(); return g;
   }
   function stop() { const g = U.G; if (H) { H.dead = true; clearInterval(H.iv); H.offs.forEach(f => f()); H = null; } if (C) { C.offs.forEach(f => f()); C = null; } if (g?.net) { clearInterval(g.iv); g.alive = false; g.m.dead = true; U.G = null; U.shut(); U.page('room'); draw(); } try { wake?.release(); } catch {} wake = null; banner(); }
+  /* 在線但冇反應：由第一次要你決定（出牌、叫牌、確認）而你冇掂過畫面開始計，滿兩分鐘就交畀電腦；一掂畫面即刻攞返 */
+  let since = 0, asleep = false, sentAt = 0, was = null;
+  const idles = () => { const a = H ? H.idle : C?.cur?.idle, s = H ? 0 : C?.seat; return on4.map(i => !!a?.[(i + s) % 4]); }; // 0 = 自己
+  const idleTxt = g => { const d = idles(), L = [1, 2, 3].filter(i => d[i] && R.p[g.slots[i]]?.on).map(i => g.names[i]); return [asleep && d[0] ? '你太耐冇反應，電腦代打緊，掂一下畫面就自己接手' : '', L.length ? `${L.join('、')} 冇反應，由電腦代打` : '']; };
+  const tell = () => { if (idles()[0] !== asleep && Date.now() - sentAt > 3000) { sentAt = Date.now(); cmd({ t: 'idle', v: asleep ? 1 : 0 }); } };
+  function idleTick() {
+    const g = U.G, n = Date.now(); if (!g?.net || !(H || C)) { since = 0; asleep = false; was = null; return; }
+    if (!up || document.hidden || (!R.host && !R.p[0]?.on)) { since = 0; return; } // 等緊房主或者自己斷線唔計
+    const E = curE(), s = seatNo(), V = E?.vote; if (!since && (g.q || (E && (V ? V.by !== s && !V.yes[s] : E.k === 'end' && !E.ok[s] && $('#end'))))) since = n;
+    if (since && n - since >= IDLE) asleep = true; tell();
+    const d = idles(); if (was) { const a = [1, 2, 3].filter(i => d[i] !== was[i]), t = a.map(i => d[i] ? `${esc(g.names[i])} 兩分鐘冇反應<br>進入電腦代打模式` : `${esc(g.names[i])} 返嚟喇，自己接手`); if (t.length) U.toast(t.join('<br>'), 3000); } was = d; banner();
+  }
+  const touched = () => { since = 0; if (asleep) { asleep = false; sentAt = 0; tell(); banner(); } };
+  for (const e of ['pointerdown', 'touchstart', 'keydown']) addEventListener(e, touched, { capture: true, passive: true });
   function banner() {
     const e = $('#nb'), hostOff = R && !R.host && R.p[0] && !R.p[0].on, g = U.G; let t = ''; const ago = R?.away[0] ? Math.floor((Date.now() - R.away[0]) / 1000) : 0, cut = !!g?.net && up && hostOff && ago * 1000 >= LONG;
-    if (g?.net) { const lost = g.slots.map((k, i) => [k, i]).filter(([k, i]) => i && k && R.p[k] && !R.p[k].on && !R.p[k].ai).map(([, i]) => g.names[i]); t = !up ? '你斷咗線，重新連接緊…' : hostOff ? `房主離開咗 ${Math.floor(ago / 60)}:${String(ago % 60).padStart(2, '0')}，等佢返嚟繼續` : lost.length ? `${lost.join('、')} 斷咗線，由電腦代打` : ''; }
+    if (g?.net) { const lost = g.slots.map((k, i) => [k, i]).filter(([k, i]) => i && k && R.p[k] && !R.p[k].on && !R.p[k].ai).map(([, i]) => g.names[i]); t = !up ? '你斷咗線，重新連接緊…' : hostOff ? `房主離開咗 ${Math.floor(ago / 60)}:${String(ago % 60).padStart(2, '0')}，等佢返嚟繼續` : [lost.length ? `${lost.join('、')} 斷咗線，由電腦代打` : '', ...idleTxt(g)].filter(Boolean).join('；'); }
     const b = e.querySelector('button'); if (!cut) e.textContent = t; else if (b) e.firstChild.textContent = t; else { e.textContent = t; e.insertAdjacentHTML('beforeend', '<button class="r" data-a="cut">唔等，完場計數</button>'); }
     e.hidden = !t;
   }
@@ -203,13 +218,13 @@ const NET = U => {
   function host(sv) {
     const seats = JSON.parse(R.pub.seats), Q = {}, evs = []; let id = Date.now(), M0 = sv?.M, rec = sv?.rec || { r: [], a: {}, adj: [] }, ri = 0, ai = 0, live = !sv, first = !!sv, pq = 0, m;
     const rand = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
-    const isAI = p => !!R.p[seats[p]]?.ai, gone4 = p => p > 0 && (isAI(p) || (!!R.away[seats[p]] && Date.now() - R.away[seats[p]] > 2500));
+    const isAI = p => !!R.p[seats[p]]?.ai, gone4 = p => h.idle[p] || p > 0 && (isAI(p) || (!!R.away[seats[p]] && Date.now() - R.away[seats[p]] > 2500));
     const persist = () => room('h').set(J({ M: M0, rec })).catch(() => {});
     const view = r => { const S = m.S; if (!S) return null; const op = !!h.E; return { wall: S.wall.length, hand: S.hand.map((x, p) => op || p === r ? x : x.length), melds: S.melds, fl: S.fl, disc: S.disc, drawn: S.drawn.map((u, p) => p === r ? u : null), ting: S.ting, turn: S.turn, last: S.last, water: S.water && { ...S.water, q: S.water.q.filter(q => q === r) }, fresh: S.fresh.filter(u => S.hand[r].includes(u)), phase: S.phase, flew: S.flew, ex: S.ex, pool: S.pool && S.pool.map(o => ({ from: o.from, by: o.by, ...(o.sys && { sys: true }) })) }; };
-    const push = () => { if (h.dead || !live) return; const { log, ...M } = m.M, u = {}; if (h.E) h.E.ab = on4.map(gone4); for (const p of [1, 2, 3]) { if (isAI(p)) continue; const q = Q[p]; u['m/' + seats[p]] = J({ fin: h.fin(), S: view(p), M, ev: evs, E: h.E && { ...h.E, give: undefined }, q: q && { ...encQ(q.q, m.S), id: q.id, dl: now() + q.left } }); } room().update(u).catch(() => {}); };
+    const push = () => { if (h.dead || !live) return; const { log, ...M } = m.M, u = {}; if (h.E) h.E.ab = on4.map(gone4); for (const p of [1, 2, 3]) { if (isAI(p)) continue; const q = Q[p]; u['m/' + seats[p]] = J({ fin: h.fin(), idle: h.idle, S: view(p), M, ev: evs, E: h.E && { ...h.E, give: undefined }, q: q && { ...encQ(q.q, m.S), id: q.id, dl: now() + q.left } }); } room().update(u).catch(() => {}); };
     const logUp = () => { const o = m.M.log.at(-1); if (o) room('log/' + o.no).set(J(o)).catch(() => {}); };
-    const h = H = { E: null, cut: new Set(), names: null, fin: () => total(h.E ? m.M : M0), offs: [], push, m: null, dead: false };
-    const wake4 = () => { if (live) return; live = true; evs.push([++id, 'sync', {}]); push(); };
+    const h = H = { idle: [false, false, false, false], E: null, cut: new Set(), names: null, fin: () => total(h.E ? m.M : M0), offs: [], push, m: null, dead: false };
+    const wake4 = () => { if (live) return; live = true; evs.push([++id, 'sync', {}]); push(); if (m?.S && !h.dead) U.draw(); }; // 房主返枱即刻畫返張枱，唔使等下一手
     const ev = async (n, d) => {
       if (n === 'end' || n === 'over') wake4(); if (!live || n === 'think') return;
       if (n === 'end') return endPhase(d); if (n === 'over') return overPhase();
@@ -217,10 +232,12 @@ const NET = U => {
     };
     const remote = (p, q) => new Promise(res => { let t = Date.now(); const t0 = t, x = Q[p] = { q, id: ++id, left: TM(q, g.cfg) * 1000 }; const fin = a => { clearInterval(x.iv); delete Q[p]; res(a); };
       x.got = a => { if (valid(m, p, q, a)) fin(a); };
-      x.iv = setInterval(() => { const n = Date.now(), dt = n - t; t = n; if (h.dead) return clearInterval(x.iv); if (!up || dt > 5000) return; x.left -= dt; if (gone4(p) && n - t0 > ({ claim: 200, turn: 500, exd: 400 + p * 400 }[q.t] || 600) / U.FAST) { const r = m.rnd; m.rnd = rand; const a = encA(q, m.ai(p, q), m.S); m.rnd = r; if (!isAI(p) && (q.t === 'exd' || q.t === 'exp')) a.sys = q.t === 'exd' ? q.n : q.n - q.forced.length; fin(a); } else if (x.left < -2500) fin(encA(q, dflt(m, p, q), m.S)); }, 100); if (!isAI(p)) push(); });
+      x.iv = setInterval(() => { const n = Date.now(), dt = n - t; t = n; if (h.dead) return clearInterval(x.iv); if (!up || dt > 5000) return; x.left -= dt; if (gone4(p) && n - t0 > ({ claim: 200, turn: 500, exd: 400 + p * 400 }[q.t] || 600) / U.FAST) fin(think(p, q)); else if (x.left < -2500) fin(encA(q, dflt(m, p, q), m.S)); }, 100); if (!isAI(p)) push(); });
+    const think = (p, q) => { const r = m.rnd; m.rnd = rand; const a = encA(q, m.ai(p, q), m.S); m.rnd = r; if (!isAI(p) && (q.t === 'exd' || q.t === 'exp')) a.sys = q.t === 'exd' ? q.n : q.n - q.forced.length; return a; };
+    const mineA = async q => { if (h.idle[0]) { await new Promise(r => setTimeout(r, 700 / U.FAST)); if (h.idle[0] && !h.dead) return think(0, q); } return encA(q, await U.ask(q), m.S); }; // 房主自己冇反應
     const io = {
       human: () => true, ev: async (n, d) => { if (h.dead) return new Promise(() => {}); const r = await ev(n, d); return h.dead ? new Promise(() => {}) : r; },
-      async ask(p, q) { const k = ai++; let a = rec.a[k]; if (!a) { wake4(); a = p ? await remote(p, q) : encA(q, await U.ask(q), m.S); if (h.dead) return new Promise(() => {}); rec.a[k] = a; persist(); } return a.oi ? { os: a.oi.map(i => m.S.pool[i]), sys: a.sys } : a; },
+      async ask(p, q) { const k = ai++; let a = rec.a[k]; if (!a) { wake4(); a = p ? await remote(p, q) : await mineA(q); if (h.dead) return new Promise(() => {}); rec.a[k] = a; persist(); } return a.oi ? { os: a.oi.map(i => m.S.pool[i]), sys: a.sys } : a; },
       save(M) { if (h.dead) return; if (!M) return; if (first) { first = false; if (M.over) wake4(); return; } wake4(); M0 = JSON.parse(J(M)); rec = { r: [], a: {}, adj: [] }; ri = ai = 0; persist(); },
     };
     m = h.m = new Match({ ...R.cfg, debug: false, peek: false }, io, sv?.M && JSON.parse(J(sv.M)), n => { if (ri < rec.r.length) return rec.r[ri++]; const v = rand(n); rec.r.push(v); ri++; if (!pq) { pq = 1; queueMicrotask(() => { pq = 0; if (!h.dead && !first) persist(); }); } return v; });
@@ -232,8 +249,9 @@ const NET = U => {
     const upd = () => { const E = h.E; if (!E) return; if (E.shown) { if (E.k === 'end' && E.drawn !== E.rv) { E.drawn = E.rv; $('#adj')?.remove(); $('#end')?.remove(); U.endView(E.out); U.draw(); } endStat(E, 0); } push(); };
     const voteEnd = no => { const E = h.E, V = E.vote; E.vote = null; if (no != null) E.note = no === V.by ? '' : `${g.names[no]} 唔同意，${V.k === 'more' ? '唔繼續住' : '照返原本計法'}`; else if (V.k === 'more') return h.done(V.n); else { apply(V.w, V.f); E.note = `已改 ${g.names[V.w]} 今鋪番數，請再確認`; } upd(); };
     const apply = (w, f) => { const E = h.E; rec.adj.push([w, f]); persist(); g.give = []; E.out = m.readjust(w, f); E.rv++; E.ok = [false, false, false, false]; E.give = [[], [], [], []]; logUp(); };
-    h.chk = () => { const E = h.E; if (!E) return; const V = E.vote; if (V) { if (on4.every(p => p === V.by || V.yes[p] || gone4(p))) voteEnd(null); return; } if (E.k === 'end' && E.shown && on4.every(p => E.ok[p] || gone4(p))) h.done(E.give.flatMap((L, l) => L.map(w => [w, l]))); };
+    h.chk = () => { const E = h.E; if (!E) return; const V = E.vote; if (V) { if (on4.every(p => p === V.by || V.yes[p] || gone4(p))) voteEnd(null); return; } if (E.k === 'end' && E.shown && !on4.every(gone4) && on4.every(p => E.ok[p] || gone4(p))) h.done(E.give.flatMap((L, l) => L.map(w => [w, l]))); };
     h.cmd = (p, o) => {
+      if (o.t === 'idle') { if (h.idle[p] !== !!o.v) { h.idle[p] = !!o.v; push(); h.chk(); } return; }
       if (p > 0 && (o.t === 'cut' || o.t === 'back')) { h.cut[o.t === 'cut' ? 'add' : 'delete'](p); if (h.cut.size && [1, 2, 3].every(x => isAI(x) || h.cut.has(x))) finish('提早完結'); return; }
       if (o.t === 'ans') { if (Q[p]?.id === o.id) Q[p].got(o.a); return; }
       const E = h.E; if (!E || o.id !== E.id) return;
@@ -291,7 +309,7 @@ const NET = U => {
 
   /* ---------- 開機 ---------- */
   function init() {
-    setInterval(() => { if (C && R?.away[0]) banner(); }, 1000);
+    setInterval(() => { if (C && R?.away[0]) banner(); idleTick(); }, 1000);
     firebase.initializeApp(FB); au = firebase.auth(); db = firebase.database(); if (FB.emu) { au.useEmulator('http://127.0.0.1:9099', { disableWarnings: true }); db.useEmulator('127.0.0.1', 9000); }
     au.languageCode = 'zh-HK'; ref('.info/serverTimeOffset').on('value', s => { off = s.val() || 0; }); ref('.info/connected').on('value', s => { up = !!s.val(); if (up && R) { here(); H?.push(); TALK.pub(); } banner(); });
     $('#oname').oninput = e => { cfg.name = e.target.value.trim() || '你'; U.keep(); };
