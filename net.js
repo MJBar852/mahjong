@@ -4,7 +4,7 @@ const NET = U => {
   const { $, esc, store, cfg, EV } = U, { AI, FANS, Match } = MJ, on4 = [0, 1, 2, 3];
   let au, db, me = null, up = false, off = 0, R = null, H = null, C = null, wake = null; // R 房間、H 房主端、C 玩家端
   const now = () => Date.now() + off, ref = p => db.ref(p), room = p => ref(`r/${R.code}${p ? '/' + p : ''}`), J = JSON.stringify;
-  const LONG = window.MJ_LONG || 180000; // 房主離開幾耐之後，其他人可以完場
+  const LONG = window.MJ_LONG || 120000; // 房主離開幾耐之後，其他人可以完場
   // 完場數：以最近一鋪完結計，拉莊全部找清
   const total = M => M ? on4.map(p => M.cash[p] + on4.reduce((a, l) => a + M.debt[p][l] - M.debt[l][p], 0)) : [0, 0, 0, 0];
   const res = (t, names, cash) => ({ t, rows: on4.map(p => [names[p], cash[p]]).sort((a, b) => b[1] - a[1]) });
@@ -87,15 +87,15 @@ const NET = U => {
       for (const k of [1, 2, 3]) { if (ps?.[k]) continue; const r = await ref(`r/${code}/p/${k}`).transaction(c => c ? undefined : mine(), undefined, false); if (r.committed) { i = k; break; } }
       if (i == null) return say('呢間房已經滿四個人');
     }
-    enter(code, i);
+    enter(code, i, pub.st === 'play');
   }
-  function enter(code, i) {
-    R = { code, i, host: i === 0, pub: null, p: {}, away: {}, offs: [] }; store.set('room', code); history.replaceState(null, '', '?r=' + code); say('');
+  function enter(code, i, back) { // back = 間房有未打完嘅牌局
+    R = { code, i, host: i === 0, pub: null, p: {}, away: {}, offs: [], back }; store.set('room', code); history.replaceState(null, '', '?r=' + code); say('');
     const L = (path, ty, f) => { const r = room(path); r.on(ty, f, () => { if (path !== 'v') gone('連唔到呢間房'); }); R.offs.push(() => r.off(ty, f)); };
     L('p', 'value', s => { const v = s.val() || {}; for (const k of on4) { const a = v[k]; R.away[k] = !a || a.on || a.ai ? 0 : R.away[k] || Date.now(); } R.p = v; if (!R.host && R.pub && v[i]?.uid !== me.uid) return gone(s.val() ? '房主將你移離咗呢間房' : '房主已經解散呢間房'); if (v[i] && !v[i].on && up && !document.hidden && !R.left) here(); banner(); draw(); H?.chk?.(); });
-    L('pub', 'value', s => { const v = s.val(); if (!v) return gone(R.host ? '' : '房主已經解散呢間房'); const was = R.pub?.st; R.pub = v; R.cfg = JSON.parse(v.cfg); draw(); if (v.st === 'play' && !H && !C) R.host ? resume() : !R.left && follow(); if (v.st !== 'play') { if (R.left) { R.left = null; here(); } if (was === 'play' && C) stop(); } draw(); });
+    L('pub', 'value', s => { const v = s.val(); if (!v) return gone(R.host ? '' : '房主已經解散呢間房'); const was = R.pub?.st; R.pub = v; R.cfg = JSON.parse(v.cfg); draw(); if (v.st === 'play' && !H && !C) { if (R.host) resume(); else if (!R.left) follow(); if (R.back) backTip(R); } if (v.st !== 'play') { if (R.left) { R.left = null; here(); } if (was === 'play' && C) stop(); } draw(); });
     if (up) here(); const mv = VOICE.clips.me; (Object.keys(mv).length ? room('v/' + i).set(J(mv)) : room('v/' + i).remove()).catch(() => {});
-    L('v', 'child_added', gotV); L('v', 'child_changed', gotV); $('#rgo').disabled = true; $('#rcode').textContent = code; for (const x of ['#rps', '#rset', '#rres']) $(x).innerHTML = ''; $('#rmsg').textContent = '入緊房…'; U.page('room'); draw();
+    L('v', 'child_added', gotV); L('v', 'child_changed', gotV); $('#rgo').disabled = true; $('#rcode').textContent = code; for (const x of ['#rps', '#rset', '#rres']) $(x).innerHTML = ''; $('#rmsg').textContent = back ? '幫你連接原有未完牌局…' : '入緊房…'; U.page('room'); draw();
     TALK.join({ i, ref: room, people: () => R?.p || {}, hear: () => cfg.hear !== false, up: () => up, ui: talkUI, say: t => U.toast(t, 2600) }); R.offs.push(TALK.leave);
   }
   /* 傾計：咪掣、邊個開緊咪、邊個講緊嘢 */
@@ -108,6 +108,7 @@ const NET = U => {
   const mic = async () => { let t = await TALK.toggle(), ms = 2000; talkUI(); if (TALK.live && U.G && !store.get('tip', 0)) { store.set('tip', 1); t = '<small>溫馨提示</small>牌友傾談，私隱勿講，禮貌勿忘'; ms = 3500; } if (t) U.G ? U.toast(t, ms) : $('#rtn').textContent = t; };
   const gotV = s => { if (+s.key !== R.i) try { VOICE.clips['s' + s.key] = JSON.parse(s.val()); } catch {} };
   function here() { if (!R || R.left) return; const o = room(`p/${R.i}/on`); o.onDisconnect().set(false).catch(() => {}); o.set(!(R.host && document.hidden)).catch(() => {}); }
+  function backTip(r) { const t = Date.now(), iv = setInterval(() => { if (R !== r || Date.now() - t > 30000) return clearInterval(iv); if (!$('#hand .t') && !$('#end')) return; clearInterval(iv); r.back = false; U.toast('已幫你連接原有未完牌局', 3000); }, 200); } // 見到牌枱先彈
   function gone(t) { if (!R) return; stop(); R.offs.forEach(f => f()); R = null; store.set('room', null); history.replaceState(null, '', location.pathname); document.body.classList.remove('inroom'); $('#start').textContent = '開始打牌'; U.page('onl'); acct(); say(t || ''); }
   async function leaveRoom() {
     const r = R; try { await room(`p/${r.i}/on`).onDisconnect().cancel(); if (r.host) await room().remove(); else { await room('v/' + r.i).remove(); await room('p/' + r.i).remove(); } } catch {} gone('');
